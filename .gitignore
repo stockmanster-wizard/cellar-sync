@@ -11,5 +11,7 @@ coverage/
 firebase-applet-config.json
 !.firebase-applet-config.example.json
 .aistudio/
+.gemini/
+server.js
 .pack-server-store.json
 *.local
