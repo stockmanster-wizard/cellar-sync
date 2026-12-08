@@ -649,7 +649,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col text-slate-900 pb-16 xl:pb-8 selection:bg-rose-100 selection:text-rose-900">
+    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col text-slate-900 pb-28 sm:pb-32 xl:pb-12 selection:bg-rose-100 selection:text-rose-900">
       {/* 3-Zone Top Navigation Bar */}
       <Header
         currentTab={currentTab}
@@ -680,7 +680,7 @@ export default function App() {
       />
 
       {/* Main Responsive Canvas */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 sm:px-6 py-1.5 sm:py-5 space-y-2.5 sm:space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 sm:px-6 pt-1.5 pb-4 sm:py-5 space-y-2.5 sm:space-y-6">
         
         {/* Empty State Onboarding Hero (When First Loaded / Cleared) */}
         {isCellarEmpty && currentTab === 'map' && (

@@ -236,9 +236,9 @@ export const RackGrid: React.FC<RackGridProps> = ({
         </div>
       )}
 
-      {/* Freeze-Pane Grid Container: h-auto hugs short racks (1-4 rows), scrolls tall racks (5-25 rows) with sticky Col & Row headers */}
+      {/* Horizontal-Only Grid Container: renders all rows in natural vertical page flow while preserving horizontal scroll and sticky row headers */}
       <div className="relative">
-        <div className="overflow-auto max-h-[calc(100dvh-235px)] sm:max-h-[68vh] pb-1.5 pt-0.5 scrollbar-thin scrollbar-thumb-slate-200 overscroll-contain">
+        <div className="overflow-x-auto pb-1.5 pt-0.5 scrollbar-thin scrollbar-thumb-slate-200">
           <div
             className={isMinimap || isFluidDetail ? 'w-full' : 'w-max min-w-full'}
             style={
