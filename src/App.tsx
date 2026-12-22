@@ -30,7 +30,6 @@ import { AuthUser } from './types/auth';
 import { 
   Wine, 
   Plus, 
-  Sparkles, 
   CheckCircle, 
   Layers, 
   Search, 
@@ -645,7 +644,7 @@ export default function App() {
     if (inspectingBottle && inspectingBottle.id === bottleId) {
       setInspectingBottle(updated);
     }
-    showToast('Reverted to procedural label card');
+    showToast('Switched to classic label card');
   };
 
   const handleDeleteBottle = (bottleId: string) => {
@@ -699,15 +698,15 @@ export default function App() {
 
   if (isHydrating) {
     return (
-      <div className="min-h-screen w-full bg-slate-950 flex flex-col items-center justify-center text-slate-300">
-        <div className="w-8 h-8 rounded-full border-2 border-rose-500/30 border-t-rose-500 animate-spin mb-3" />
-        <p className="text-xs font-medium tracking-wider uppercase text-slate-400">Hydrating cellar inventory...</p>
+      <div className="min-h-screen w-full bg-[#F5F4F0] flex flex-col items-center justify-center text-[#1A1917]">
+        <div className="w-8 h-8 rounded-full border-2 border-[#6B1D2A]/25 border-t-[#6B1D2A] animate-spin mb-3" />
+        <p className="text-sm font-medium text-[#57534E]">Loading your cellar...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 flex flex-col text-slate-900 pb-28 sm:pb-32 xl:pb-12 selection:bg-rose-100 selection:text-rose-900">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F5F4F0] flex flex-col text-[#1A1917] pb-24 sm:pb-28 lg:pb-12 selection:bg-[#6B1D2A]/15 selection:text-[#6B1D2A]">
       {/* 3-Zone Top Navigation Bar */}
       <Header
         currentTab={currentTab}
@@ -743,18 +742,13 @@ export default function App() {
         
         {/* Empty State Onboarding Hero (When First Loaded / Cleared) */}
         {isCellarEmpty && currentTab === 'map' && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs relative overflow-hidden">
+          <div className="bg-[#FDFCFA] rounded-3xl border border-[#E4E1D8] p-6 sm:p-8 shadow-xs relative overflow-hidden">
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 border border-rose-200 text-rose-800 rounded-full text-xs font-semibold mb-3">
-                <Sparkles className="w-3.5 h-3.5 text-rose-600" />
-                <span>Cellar Ready for Intake</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight text-balance">
-                Welcome to CellarSync AI
+              <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1A1917] tracking-tight text-balance">
+                Your cellar is empty
               </h1>
-              <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                Your 1:1 physical cellar map is initialized (Rack A: 48 slots, Rack B: 48 slots, Staging Shelf: 12 slots).
-                Add your first bottle via Gemini multi-modal label scan in under 10 seconds, or load curated sample bottles to explore.
+              <p className="text-sm text-[#57534E] mt-2 leading-relaxed">
+                Scan a label or enter a bottle to place it on your rack.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 mt-5">
@@ -763,18 +757,18 @@ export default function App() {
                     setInitialSlotForAdd(null);
                     setIsAddModalOpen(true);
                   }}
-                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all min-h-[44px]"
+                  className="px-5 py-2.5 bg-[#6B1D2A] hover:bg-[#521520] text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-colors min-h-11 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 text-rose-300" />
-                  <span>Scan or Add First Bottle</span>
+                  <Plus className="w-4 h-4 text-white" />
+                  <span>Add First Bottle</span>
                 </button>
 
                 <button
                   onClick={handleLoadSeedData}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl flex items-center gap-2 transition-colors min-h-[44px]"
+                  className="px-4 py-2.5 bg-[#F5F4F0] hover:bg-[#EAE7DF] border border-[#E4E1D8] text-[#1A1917] font-semibold text-xs rounded-xl flex items-center gap-2 transition-colors min-h-11 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-600" />
-                  <span>Load Curated Sample Cellar (15 Bottles)</span>
+                  <Wine className="w-4 h-4 text-[#6B1D2A]" />
+                  <span>Load Sample Cellar (15 Bottles)</span>
                 </button>
               </div>
             </div>
@@ -787,25 +781,25 @@ export default function App() {
 
             {/* Sticky Multi-Bottle Placement Banner */}
             {placementQueue && placementQueue.placedCoordinates.length < placementQueue.total && (
-              <div className="sticky top-2 z-40 bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700/80 p-3 sm:p-4 animate-in slide-in-from-top-2 duration-200">
+              <div className="sticky top-2 z-40 bg-[#1A1917] text-[#FDFCFA] rounded-2xl shadow-xl border border-[#33302B] p-3 sm:p-4 animate-in slide-in-from-top-2 duration-200">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-rose-900/70 border border-rose-700/70 flex items-center justify-center shrink-0">
-                      <Wine className="w-5 h-5 text-rose-300 animate-pulse" />
+                    <div className="w-9 h-9 rounded-xl bg-[#6B1D2A] border border-[#8A2B3B] flex items-center justify-center shrink-0">
+                      <Wine className="w-5 h-5 text-[#FDFCFA]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono font-bold text-rose-400 uppercase tracking-wider">
+                        <span className="text-[11px] font-mono font-bold text-[#F3D5D9] uppercase tracking-wider">
                           Placing bottle {placementQueue.placedCoordinates.length + 1} of {placementQueue.total}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono">
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#2C2A26] text-[#E4E1D8] border border-[#3D3A34] font-mono">
                           {placementQueue.total - placementQueue.placedCoordinates.length} remaining
                         </span>
                       </div>
-                      <p className="text-xs sm:text-sm font-bold text-white truncate max-w-md">
+                      <p className="text-xs sm:text-sm font-bold text-[#FDFCFA] truncate max-w-md">
                         {placementQueue.wineData.vintage === 'NV' ? 'NV' : placementQueue.wineData.vintage} {placementQueue.wineData.producer}
                         {placementQueue.wineData.wineName ? ` · ${placementQueue.wineData.wineName}` : ''}
-                        <span className="text-xs font-normal text-slate-400 ml-1.5">
+                        <span className="text-xs font-normal text-[#D6D3CD] ml-1.5">
                           ({placementQueue.wineData.varietal || placementQueue.wineData.style})
                         </span>
                       </p>
@@ -816,16 +810,16 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleAutoFillContiguous}
-                      className="px-3 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-semibold bg-[#6B1D2A] hover:bg-[#521520] text-white rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Auto-Fill Contiguous</span>
+                      <CheckCheck className="w-3.5 h-3.5" />
+                      <span>Place in next open slots</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleSendRestToStaging}
-                      className="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 text-xs font-semibold bg-[#2C2A26] hover:bg-[#3A3732] text-[#FDFCFA] border border-[#3D3A34] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Layers className="w-3.5 h-3.5" />
                       <span>Send Rest to Staging</span>
@@ -835,11 +829,11 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setPlacementQueue(null);
-                        showToast('Intake cancelled');
+                        showToast('Placement cancelled');
                       }}
-                      className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                      title="Cancel intake"
-                      aria-label="Cancel intake"
+                      className="p-1.5 text-[#D6D3CD] hover:text-white hover:bg-[#2C2A26] rounded-lg transition-colors cursor-pointer"
+                      title="Cancel placement"
+                      aria-label="Cancel placement"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -852,19 +846,20 @@ export default function App() {
             <CellarHeaderShell
               searchInput={
                 <div className="relative w-full">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Highlight by wine, varietal, producer..."
-                    className="w-full pl-9 pr-8 py-1.5 sm:py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 placeholder:text-slate-400 font-medium"
+                    aria-label="Search cellar"
+                    className="w-full pl-9 pr-8 py-1.5 sm:py-2 text-base sm:text-sm bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6B1D2A] text-[#1A1917] placeholder:text-[#57534E] font-medium"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 text-xs font-mono rounded-md cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#57534E] hover:text-[#1A1917] text-xs font-mono rounded-md cursor-pointer"
                       title="Clear search"
                       aria-label="Clear search"
                     >
@@ -1011,37 +1006,40 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile & Tablet Bottom Tab Bar (< 1280px xl breakpoint, Compact Thumb Zone) */}
-      <nav className="xl:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe">
-        <div className="max-w-xl mx-auto grid grid-cols-4 items-center h-12 sm:h-13 px-1">
+      {/* Mobile & Tablet Bottom Tab Bar (< 1024px lg breakpoint, Compact Thumb Zone) */}
+      <nav
+        aria-label="Primary navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FDFCFA] border-t border-[#E4E1D8] pb-safe"
+      >
+        <div className="max-w-xl mx-auto grid grid-cols-4 items-center h-13 px-1">
           <button
             onClick={() => setCurrentTab('map')}
             className={`flex flex-col items-center justify-center h-full gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-              currentTab === 'map' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+              currentTab === 'map' ? 'text-[#6B1D2A] font-semibold' : 'text-[#57534E] hover:text-[#1A1917]'
             }`}
           >
             <LayoutGrid className="w-4 h-4 shrink-0" />
-            <span className="text-[10px] leading-tight tracking-tight">Cellar Map</span>
+            <span className="text-[11px] leading-tight tracking-tight">Cellar Map</span>
           </button>
 
           <button
             onClick={() => setCurrentTab('inventory')}
             className={`flex flex-col items-center justify-center h-full gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-              currentTab === 'inventory' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+              currentTab === 'inventory' ? 'text-[#6B1D2A] font-semibold' : 'text-[#57534E] hover:text-[#1A1917]'
             }`}
           >
             <ListFilter className="w-4 h-4 shrink-0" />
-            <span className="text-[10px] leading-tight tracking-tight">Inventory ({activeBottles.length})</span>
+            <span className="text-[11px] leading-tight tracking-tight">Inventory ({activeBottles.length})</span>
           </button>
 
           <button
             onClick={() => setCurrentTab('history')}
             className={`flex flex-col items-center justify-center h-full gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-              currentTab === 'history' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+              currentTab === 'history' ? 'text-[#6B1D2A] font-semibold' : 'text-[#57534E] hover:text-[#1A1917]'
             }`}
           >
             <History className="w-4 h-4 shrink-0" />
-            <span className="text-[10px] leading-tight tracking-tight">Consumed ({consumedBottles.length})</span>
+            <span className="text-[11px] leading-tight tracking-tight">Tasting Log ({consumedBottles.length})</span>
           </button>
 
           <button
@@ -1053,25 +1051,29 @@ export default function App() {
               }
             }}
             className={`flex flex-col items-center justify-center h-full gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-              isSommelierOpen ? 'text-[#6B1D2A] font-bold' : 'text-slate-400 hover:text-slate-600'
+              isSommelierOpen ? 'text-[#6B1D2A] font-semibold' : 'text-[#57534E] hover:text-[#1A1917]'
             }`}
           >
             <MessageSquareText className="w-4 h-4 shrink-0" />
-            <span className="text-[10px] leading-tight tracking-tight">Ask</span>
+            <span className="text-[11px] leading-tight tracking-tight">Ask</span>
           </button>
         </div>
       </nav>
 
       {/* Floating Toast Notification with Optional Immediate [Undo] Action */}
       {toastState && (
-        <div className="fixed bottom-16 xl:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom duration-200 max-w-md">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-16 lg:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-[#1A1917] text-[#FDFCFA] px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-semibold animate-in fade-in slide-in-from-bottom duration-200 max-w-md"
+        >
           <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastState.message}</span>
           {toastState.undoBottleId && (
             <button
               type="button"
               onClick={() => handleRestore(toastState.undoBottleId!)}
-              className="ml-1 px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 text-white font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+              className="ml-1 px-2.5 py-1 rounded-lg bg-[#6B1D2A] hover:bg-[#521520] text-white font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Undo</span>

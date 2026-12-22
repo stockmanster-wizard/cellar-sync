@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { AuthUser } from '../types/auth';
 import { authService } from '../services/authService';
-import { Wine, AlertCircle, X, Mail, Eye, EyeOff, CheckCircle2, Check } from 'lucide-react';
+import { Wine, AlertCircle, X, Mail, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { HeroBackground } from './ui/HeroBackground';
 
 interface SplashScreenProps {
@@ -103,51 +103,38 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
   return (
     <HeroBackground imageSrc="/assets/cellar-bg.jpg">
       {/* Top Brand Bar */}
-      <header className="relative z-10 max-w-md w-full mx-auto flex items-center justify-start pt-2">
+      <header className="relative z-10 max-w-xl w-full mx-auto flex items-center justify-start pt-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-stone-900/90 border border-stone-700/80 backdrop-blur-md flex items-center justify-center shadow-lg">
-            <Wine className="w-5 h-5 text-rose-400" />
+          <div className="w-9 h-9 rounded-xl bg-[#6B1D2A] border border-white/15 flex items-center justify-center shadow-lg">
+            <Wine className="w-5 h-5 text-white" />
           </div>
-          <span className="font-serif text-lg font-bold tracking-tight text-white block leading-none">
+          <span className="font-serif text-xl font-semibold tracking-tight text-white block leading-none">
             CellarSync
           </span>
         </div>
       </header>
 
-      {/* Lower-Half Anchored Editorial Headline & Sign-In Stack */}
-      <main className="relative z-10 max-w-md w-full mx-auto mt-auto pt-36 sm:pt-44 pb-8 flex flex-col items-center text-center">
-        <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-tight mb-4 text-balance drop-shadow-sm">
-          Every Vintage, Accounted For.
+      {/* Lower-Half Left-Aligned Editorial Headline & Sign-In Actions */}
+      <main className="relative z-10 max-w-xl w-full mx-auto mt-auto pt-32 sm:pt-40 pb-8 flex flex-col items-start text-left">
+        <h1 className="text-4xl sm:text-5xl font-serif font-semibold text-white tracking-tight leading-[1.08] mb-3 max-w-md drop-shadow-sm">
+          Every vintage, accounted for.
         </h1>
-        <ul className="flex flex-col gap-2.5 items-start mx-auto max-w-xs mb-7 text-left">
-          {[
-            'Precision Rack Mapping',
-            'Instant Label Recognition',
-            'Multi-Rack Inventory',
-          ].map((item) => (
-            <li key={item} className="flex items-center gap-2.5">
-              <span className="w-5 h-5 rounded-full bg-amber-600/20 border border-amber-500/40 flex items-center justify-center shrink-0">
-                <Check className="w-3 h-3 text-amber-400" strokeWidth={2.5} />
-              </span>
-              <span className="text-sm sm:text-base font-normal text-zinc-100 leading-snug">
-                {item}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <p className="text-sm sm:text-base text-stone-200 leading-relaxed max-w-md mb-7">
+          Map your racks bottle by bottle, scan labels in seconds, and keep a clear record of what is ready to open.
+        </p>
 
         {/* Inline Non-Blocking Auth Feedback Banner */}
         {authError && (
           <div
             role="alert"
-            className="w-full max-w-xs mb-4 p-3 rounded-2xl bg-stone-900/95 border border-rose-500/50 backdrop-blur-md text-left flex items-start gap-2.5 shadow-xl animate-in fade-in duration-150"
+            className="w-full max-w-sm mb-4 p-3 rounded-2xl bg-[#1A1917]/95 border border-[#8A2B3B] text-left flex items-start gap-2.5 shadow-xl animate-in fade-in duration-150"
           >
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <span className="text-xs text-stone-200 leading-snug flex-1">{authError}</span>
+            <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+            <span className="text-xs text-stone-100 leading-snug flex-1">{authError}</span>
             <button
               type="button"
               onClick={() => setAuthError(null)}
-              className="text-stone-400 hover:text-white p-0.5 rounded-lg transition-colors cursor-pointer"
+              className="text-stone-300 hover:text-white p-0.5 rounded-lg transition-colors cursor-pointer"
               aria-label="Dismiss sign-in notice"
             >
               <X className="w-3.5 h-3.5" />
@@ -155,19 +142,30 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
           </div>
         )}
 
-        {/* Primary Sign-In Button Stack: Google and Email */}
-        <div className="w-full space-y-3 max-w-xs">
-          {/* Continue with Google */}
+        {/* Primary Sign-In Action Stack */}
+        <div className="w-full max-w-sm space-y-3">
+          {/* Primary Claret CTA: Continue with Email */}
+          <button
+            type="button"
+            onClick={() => handleOpenEmailModal('signin')}
+            disabled={loadingProvider !== null}
+            className="w-full min-h-12 px-4 bg-[#6B1D2A] hover:bg-[#521520] text-white font-semibold text-sm rounded-2xl shadow-xl transition-colors flex items-center justify-center gap-3 cursor-pointer active:scale-98 disabled:opacity-60 whitespace-nowrap"
+          >
+            <Mail className="w-4 h-4 text-white/90 shrink-0" />
+            <span>Continue with Email</span>
+          </button>
+
+          {/* Secondary Light CTA: Continue with Google */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
             disabled={loadingProvider !== null}
-            className="w-full h-12 px-4 bg-white hover:bg-stone-100 text-stone-900 font-semibold text-xs rounded-2xl shadow-xl transition-all duration-150 flex items-center justify-center gap-3 cursor-pointer active:scale-98 disabled:opacity-60 whitespace-nowrap"
+            className="w-full min-h-12 px-4 bg-[#FDFCFA] hover:bg-[#F5F4F0] text-[#1A1917] font-semibold text-sm rounded-2xl shadow-xl transition-colors flex items-center justify-center gap-3 cursor-pointer active:scale-98 disabled:opacity-60 whitespace-nowrap"
           >
             {loadingProvider === 'google' ? (
-              <span className="inline-block w-4 h-4 border-2 border-stone-800 border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block w-4 h-4 border-2 border-[#1A1917] border-t-transparent rounded-full animate-spin" />
             ) : (
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -188,17 +186,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
             )}
             <span>Continue with Google</span>
           </button>
-
-          {/* Continue with Email */}
-          <button
-            type="button"
-            onClick={() => handleOpenEmailModal('signin')}
-            disabled={loadingProvider !== null}
-            className="w-full h-12 px-4 bg-stone-900/90 hover:bg-stone-800/95 backdrop-blur-md border border-stone-700/80 text-white font-semibold text-xs rounded-2xl shadow-xl transition-all duration-150 flex items-center justify-center gap-3 cursor-pointer active:scale-98 disabled:opacity-60 whitespace-nowrap"
-          >
-            <Mail className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>Continue with Email</span>
-          </button>
         </div>
       </main>
 
@@ -207,7 +194,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Backdrop Scrim */}
           <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[#1A1917]/75 animate-in fade-in duration-200"
             onClick={() => !loadingProvider && setIsEmailModalOpen(false)}
           />
 
@@ -216,34 +203,31 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
             role="dialog"
             aria-modal="true"
             aria-labelledby="email-modal-title"
-            className="relative w-full max-w-sm bg-stone-900 border border-stone-700/80 rounded-3xl p-6 text-stone-100 shadow-2xl z-10 animate-in fade-in zoom-in-95 duration-200"
+            className="relative w-full max-w-sm bg-[#FDFCFA] border border-[#E4E1D8] rounded-3xl p-6 text-[#1A1917] shadow-2xl z-10 animate-in fade-in zoom-in-95 duration-200"
           >
             {/* Close Button */}
             <button
               type="button"
               onClick={() => setIsEmailModalOpen(false)}
               disabled={loadingProvider !== null}
-              className="absolute top-4 right-4 p-1.5 text-stone-400 hover:text-white rounded-full bg-stone-800/60 hover:bg-stone-800 transition-colors cursor-pointer"
+              className="absolute top-4 right-4 min-h-10 min-w-10 flex items-center justify-center text-[#57534E] hover:text-[#1A1917] rounded-full hover:bg-[#F5F4F0] transition-colors cursor-pointer"
               aria-label="Close email sign-in dialog"
             >
               <X className="w-4 h-4" />
             </button>
 
-            {/* Modal Header */}
-            <div className="flex flex-col items-center text-center mb-5">
-              <div className="w-11 h-11 rounded-2xl bg-stone-950 border border-stone-800 flex items-center justify-center mb-3 shadow-inner">
-                <Mail className="w-5 h-5 text-rose-400" />
-              </div>
-              <h2 id="email-modal-title" className="text-lg font-serif font-bold text-white tracking-tight">
+            {/* Left-Aligned Modal Header */}
+            <div className="text-left pr-8 mb-5">
+              <h2 id="email-modal-title" className="text-xl font-serif font-semibold text-[#1A1917] tracking-tight">
                 {emailMode === 'signin'
                   ? 'Sign in with Email'
                   : emailMode === 'signup'
                   ? 'Create Cellar Account'
                   : 'Reset Password'}
               </h2>
-              <p className="text-xs text-stone-400 mt-1">
+              <p className="text-xs text-[#57534E] mt-1 leading-relaxed">
                 {emailMode === 'signin'
-                  ? 'Enter your email and password to access your cellar.'
+                  ? 'Enter your email and password to open your cellar.'
                   : emailMode === 'signup'
                   ? 'Register with your email to start tracking your collection.'
                   : 'Enter your email and we will send you a password reset link.'}
@@ -252,17 +236,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
 
             {/* Segmented Mode Switcher (Sign In / Create Account) */}
             {emailMode !== 'reset' && (
-              <div className="grid grid-cols-2 gap-1 p-1 bg-stone-950 border border-stone-800 rounded-xl mb-4">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-[#F5F4F0] border border-[#E4E1D8] rounded-xl mb-4">
                 <button
                   type="button"
                   onClick={() => {
                     setEmailMode('signin');
                     setModalError(null);
                   }}
-                  className={`py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                     emailMode === 'signin'
-                      ? 'bg-stone-800 text-white shadow-xs'
-                      : 'text-stone-400 hover:text-stone-200'
+                      ? 'bg-[#FDFCFA] text-[#1A1917] shadow-xs'
+                      : 'text-[#57534E] hover:text-[#1A1917]'
                   }`}
                 >
                   Sign In
@@ -273,10 +257,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                     setEmailMode('signup');
                     setModalError(null);
                   }}
-                  className={`py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                     emailMode === 'signup'
-                      ? 'bg-stone-800 text-white shadow-xs'
-                      : 'text-stone-400 hover:text-stone-200'
+                      ? 'bg-[#FDFCFA] text-[#1A1917] shadow-xs'
+                      : 'text-[#57534E] hover:text-[#1A1917]'
                   }`}
                 >
                   Create Account
@@ -286,16 +270,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
 
             {/* Error Banner */}
             {modalError && (
-              <div className="mb-4 p-2.5 rounded-xl bg-rose-950/80 border border-rose-700/60 text-xs text-rose-200 flex items-start gap-2 text-left">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div className="mb-4 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2 text-left">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                 <span>{modalError}</span>
               </div>
             )}
 
             {/* Password Reset Confirmation Banner */}
             {resetSuccessMessage && (
-              <div className="mb-4 p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-700/60 text-xs text-emerald-200 flex items-start gap-2 text-left">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="mb-4 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2 text-left">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 <span>{resetSuccessMessage}</span>
               </div>
             )}
@@ -304,7 +288,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
             <form onSubmit={handleEmailSubmit} className="space-y-3.5 text-left">
               {emailMode === 'signup' && (
                 <div>
-                  <label className="block text-[11px] font-medium text-stone-300 mb-1">
+                  <label className="block text-xs font-medium text-[#57534E] mb-1">
                     Full Name
                   </label>
                   <input
@@ -314,13 +298,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Your name"
                     autoComplete="name"
-                    className="w-full h-10 px-3 text-xs bg-stone-950/90 border border-stone-700 rounded-xl text-white placeholder-stone-600 focus:outline-none focus:border-rose-400/80 transition-colors"
+                    className="w-full h-11 px-3 text-base sm:text-sm bg-white border border-[#E4E1D8] rounded-xl text-[#1A1917] placeholder:text-[#57534E]/60 focus:outline-none focus:border-[#6B1D2A] focus:ring-2 focus:ring-[#6B1D2A]/15 transition-colors"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-medium text-stone-300 mb-1">
+                <label className="block text-xs font-medium text-[#57534E] mb-1">
                   Email Address
                 </label>
                 <input
@@ -330,14 +314,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   autoComplete="email"
-                  className="w-full h-10 px-3 text-xs bg-stone-950/90 border border-stone-700 rounded-xl text-white placeholder-stone-600 focus:outline-none focus:border-rose-400/80 transition-colors"
+                  className="w-full h-11 px-3 text-base sm:text-sm bg-white border border-[#E4E1D8] rounded-xl text-[#1A1917] placeholder:text-[#57534E]/60 focus:outline-none focus:border-[#6B1D2A] focus:ring-2 focus:ring-[#6B1D2A]/15 transition-colors"
                 />
               </div>
 
               {emailMode !== 'reset' && (
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-medium text-stone-300">
+                    <label className="block text-xs font-medium text-[#57534E]">
                       Password
                     </label>
                     {emailMode === 'signin' && (
@@ -348,7 +332,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                           setModalError(null);
                           setResetSuccessMessage(null);
                         }}
-                        className="text-[11px] text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                        className="text-xs font-medium text-[#6B1D2A] hover:text-[#521520] transition-colors cursor-pointer"
                       >
                         Forgot password?
                       </button>
@@ -363,15 +347,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={emailMode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
                       autoComplete={emailMode === 'signup' ? 'new-password' : 'current-password'}
-                      className="w-full h-10 pl-3 pr-9 text-xs bg-stone-950/90 border border-stone-700 rounded-xl text-white placeholder-stone-600 focus:outline-none focus:border-rose-400/80 transition-colors"
+                      className="w-full h-11 pl-3 pr-10 text-base sm:text-sm bg-white border border-[#E4E1D8] rounded-xl text-[#1A1917] placeholder:text-[#57534E]/60 focus:outline-none focus:border-[#6B1D2A] focus:ring-2 focus:ring-[#6B1D2A]/15 transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200 p-1 cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#1A1917] p-1.5 cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
@@ -381,7 +365,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                 <button
                   type="submit"
                   disabled={loadingProvider !== null}
-                  className="w-full h-11 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-60"
+                  className="w-full min-h-11 bg-[#6B1D2A] hover:bg-[#521520] text-white font-semibold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-60"
                 >
                   {loadingProvider === 'email' ? (
                     <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -405,7 +389,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                       setResetSuccessMessage(null);
                     }}
                     disabled={loadingProvider !== null}
-                    className="w-full h-8 text-stone-400 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="w-full min-h-9 text-[#57534E] hover:text-[#1A1917] text-xs font-medium transition-colors cursor-pointer"
                   >
                     Back to Sign In
                   </button>
@@ -414,7 +398,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onAuthenticated }) =
                     type="button"
                     onClick={() => setIsEmailModalOpen(false)}
                     disabled={loadingProvider !== null}
-                    className="w-full h-8 text-stone-400 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="w-full min-h-9 text-[#57534E] hover:text-[#1A1917] text-xs font-medium transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>

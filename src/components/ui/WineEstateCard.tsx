@@ -152,34 +152,34 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
   if (worldType === 'old-world' && isSmall) {
     return (
       <div
-        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-[#FAF6EE] dark:bg-[#1E1C18] border border-[#E5DEC9] dark:border-[#3D372B] p-1.5 flex flex-col justify-between text-center ${className}`}
+        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-[#FAF6EE] border border-[#E5DEC9] p-1.5 flex flex-col justify-between text-center ${className}`}
       >
-        <div className="w-full h-full border border-[#E5DEC9] dark:border-[#3D372B] rounded-xl py-1.5 flex flex-col justify-between items-center">
-          {/* Region (2-line wrap allowed, noAOC eyebrow) */}
+        <div className="w-full h-full border border-[#E5DEC9] rounded-xl py-1.5 flex flex-col justify-between items-center">
+          {/* Region (2-line wrap allowed, no AOC eyebrow) */}
           <div className="w-full">
-            <p className="text-[9px] font-semibold tracking-wide text-emerald-800 dark:text-emerald-400 uppercase text-center leading-tight line-clamp-2 px-1">
+            <p className="text-[11px] font-semibold tracking-wide text-[#57534E] uppercase text-center leading-tight line-clamp-2 px-1">
               {countryName ? `${territoryName} / ${countryName}` : territoryName}
             </p>
           </div>
 
           {/* Center: Producer, Cuvée & Vintage */}
           <div className="w-full flex flex-col items-center justify-center my-auto">
-            <h4 className="font-serif font-bold text-[11px] leading-tight uppercase tracking-wider text-neutral-900 dark:text-white text-center line-clamp-2 mt-1 px-1">
+            <h4 className="font-serif font-bold text-xs leading-tight uppercase tracking-wide text-[#1A1917] text-center line-clamp-2 mt-1 px-1">
               {producer}
             </h4>
             {cuvee && (
-              <p className="font-serif italic text-[10px] text-neutral-600 dark:text-neutral-300 text-center truncate px-1 w-full mt-0.5">
+              <p className="font-serif italic text-[11px] text-[#57534E] text-center truncate px-1 w-full mt-0.5">
                 {cuvee}
               </p>
             )}
-            <span className="text-[9px] font-serif text-neutral-500 text-center mt-0.5">
+            <span className="text-[11px] font-serif font-medium text-[#66625B] text-center mt-0.5">
               {displayVintage}
             </span>
           </div>
 
           {/* Footer: Clean single-line baseline without horizontal rule */}
           <div className="w-full">
-            <p className="text-[8px] text-neutral-500 text-center truncate px-1">
+            <p className="text-[11px] text-[#66625B] text-center truncate px-1">
               {varietal} · {cleanAbv}%
             </p>
           </div>
@@ -193,23 +193,23 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
     return (
       <div
         style={{ '--varietal-color': varietalColor } as React.CSSProperties}
-        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between text-left ${className}`}
+        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-[#FDFCFA] border border-[#E4E1D8] flex flex-col justify-between text-left ${className}`}
       >
         {/* Top Accent Bar + Region / AVA */}
         <div className="w-full">
           <div className="h-1.5 w-full bg-[var(--varietal-color)]" />
-          <p className="text-[8px] font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400 line-clamp-1 px-1.5 pt-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E] line-clamp-1 px-1.5 pt-1">
             {countryName ? `${territoryName} / ${countryName}` : territoryName}
           </p>
         </div>
 
         {/* Center: Producer & Cuvée */}
         <div className="w-full my-auto">
-          <h4 className="font-sans font-black text-[12px] leading-tight tracking-tight uppercase text-neutral-900 dark:text-white line-clamp-2 px-1.5 mt-1">
+          <h4 className="font-serif font-bold text-xs leading-tight tracking-tight text-[#1A1917] line-clamp-2 px-1.5 mt-1">
             {producer}
           </h4>
           {cuvee && (
-            <p className="font-serif italic text-[10px] text-neutral-600 dark:text-neutral-300 truncate px-1.5 mt-0.5">
+            <p className="font-serif italic text-[11px] text-[#57534E] truncate px-1.5 mt-0.5">
               {cuvee}
             </p>
           )}
@@ -217,11 +217,11 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
 
         {/* Footer: Justified row */}
         <div className="w-full flex items-center justify-between gap-1 px-1.5 pb-1.5">
-          <span className="text-[8px] font-semibold text-neutral-700 dark:text-neutral-300 truncate">
+          <span className="text-[11px] font-medium text-[#1A1917] truncate">
             {varietal}
           </span>
-          <span className="text-[8px] text-neutral-500 shrink-0">
-            {cleanAbv}% ABV
+          <span className="text-[11px] text-[#66625B] shrink-0">
+            {cleanAbv}%
           </span>
         </div>
       </div>
@@ -233,53 +233,53 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
     const resolvedStamp = bottlingNote || 'MIS EN BOUTEILLE AU DOMAINE';
     return (
       <div
-        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-[#FAF6EE] dark:bg-[#1E1C18] border border-[#E5DEC9] dark:border-[#3D372B] p-3 flex flex-col justify-between ${className}`}
+        className={`relative aspect-[2/3] w-full rounded-2xl overflow-hidden select-none bg-[#FAF6EE] border border-[#E5DEC9] p-3 flex flex-col justify-between ${className}`}
       >
         {/* Outer double border frame */}
-        <div className="w-full h-full border border-[#E5DEC9] dark:border-[#3D372B] rounded-xl p-5 flex flex-col justify-between items-center text-center">
+        <div className="w-full h-full border border-[#E5DEC9] rounded-xl p-5 flex flex-col justify-between items-center text-center">
           {/* Top Banner & Appellation Block */}
           <div className="w-full flex flex-col items-center">
-            <span className="text-xs tracking-widest text-neutral-500 uppercase text-center">
+            <span className="text-xs tracking-widest text-[#57534E] uppercase text-center">
               APPELLATION D&apos;ORIGINE CONTRÔLÉE
             </span>
-            <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-300 tracking-wide uppercase text-center line-clamp-2 mt-1.5">
+            <p className="text-sm font-semibold text-emerald-900 tracking-wide uppercase text-center line-clamp-2 mt-1.5">
               {countryName ? `${territoryName} · ${countryName}` : territoryName}
             </p>
-            <div className="w-16 h-px bg-neutral-300 dark:bg-neutral-700 mx-auto my-2" />
+            <div className="w-16 h-px bg-[#D6CEB8] mx-auto my-2" />
           </div>
 
           {/* Producer & Cuvée Block */}
           <div className="w-full flex flex-col items-center justify-center my-auto px-2">
-            <h2 className="font-serif text-2xl font-bold uppercase tracking-wider text-neutral-900 dark:text-white text-center">
+            <h2 className="font-serif text-2xl font-bold uppercase tracking-wider text-[#1A1917] text-center">
               {producer}
             </h2>
             {cuvee && (
-              <p className="font-serif italic text-base text-neutral-700 dark:text-neutral-300 text-center mt-1 line-clamp-2">
+              <p className="font-serif italic text-base text-[#57534E] text-center mt-1 line-clamp-2">
                 {cuvee}
               </p>
             )}
-            <p className="text-sm font-serif tracking-widest text-neutral-500 text-center mt-1 uppercase">
+            <p className="text-sm font-serif tracking-widest text-[#66625B] text-center mt-1 uppercase">
               {displayVintage}
             </p>
           </div>
 
           {/* Varietal Block & Bottom Stamp */}
           <div className="w-full flex flex-col items-center gap-3">
-            <div className="w-full pt-3 border-t border-[#E5DEC9] dark:border-[#3D372B] flex items-center justify-center gap-4">
-              <span className="font-medium text-sm text-neutral-800 dark:text-neutral-200">
+            <div className="w-full pt-3 border-t border-[#E5DEC9] flex items-center justify-center gap-4">
+              <span className="font-medium text-sm text-[#1A1917]">
                 {varietal}
               </span>
-              <span className="text-neutral-300 dark:text-neutral-600">·</span>
-              <span className="italic font-serif text-sm text-neutral-600 dark:text-neutral-400">
+              <span className="text-[#CFC7B0]">·</span>
+              <span className="italic font-serif text-sm text-[#57534E]">
                 {style}
               </span>
             </div>
 
             <div className="flex flex-col items-center gap-1.5">
-              <span className="text-xs font-serif tracking-wider text-neutral-600 dark:text-neutral-400">
+              <span className="text-xs font-serif tracking-wider text-[#57534E]">
                 {cleanAbv}% ALC./VOL.
               </span>
-              <div className="border border-[#C5B896] rounded-full px-3 py-1 text-[11px] font-serif uppercase tracking-wider text-[#8C6D3B] dark:text-[#C5B896]">
+              <div className="border border-[#C5B896] rounded-full px-3 py-1 text-[11px] font-serif uppercase tracking-wider text-[#57534E]">
                 {resolvedStamp}
               </div>
             </div>
@@ -293,7 +293,7 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
   const resolvedNewWorldNote = bottlingNote || 'ESTATE BOTTLED';
   return (
     <div
-      className={`relative aspect-[2/3] w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm select-none flex flex-col justify-between ${className}`}
+      className={`relative aspect-[2/3] w-full bg-[#FDFCFA] border border-[#E4E1D8] rounded-2xl overflow-hidden shadow-sm select-none flex flex-col justify-between ${className}`}
     >
       {/* Top Foil Bar: 4px gradient accent bar */}
       <div
@@ -306,36 +306,36 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
       <div className="flex-1 w-full p-6 flex flex-col justify-between">
         {/* Header Block */}
         <div className="w-full">
-          <p className="text-xs font-bold tracking-wider uppercase text-neutral-800 dark:text-neutral-200 line-clamp-2">
+          <p className="text-xs font-bold tracking-wider uppercase text-[#1A1917] line-clamp-2">
             {countryName ? `${territoryName} · ${countryName}` : territoryName}
           </p>
           <div className="flex items-baseline justify-between gap-2 mt-2">
-            <span className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">
+            <span className="text-xs font-semibold tracking-wider text-[#57534E] uppercase">
               ESTATE VINEYARDS
             </span>
-            <span className="text-sm font-sans font-bold text-neutral-900 dark:text-white uppercase shrink-0">
+            <span className="text-sm font-sans font-bold text-[#1A1917] uppercase shrink-0">
               {displayVintage === 'NV' ? 'NV HARVEST' : `${displayVintage} HARVEST`}
             </span>
           </div>
         </div>
 
         {/* Hairline Divider */}
-        <div className="border-b border-neutral-100 dark:border-neutral-800 my-4" />
+        <div className="border-b border-[#E4E1D8] my-4" />
 
         {/* Producer & Cuvée Block */}
         <div className="w-full my-auto">
-          <h2 className="font-sans text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white leading-none">
+          <h2 className="font-serif text-3xl font-bold tracking-tight text-[#1A1917] leading-tight">
             {producer}
           </h2>
           {cuvee && (
-            <p className="font-serif italic text-lg text-neutral-700 dark:text-neutral-300 mt-2 line-clamp-2">
+            <p className="font-serif italic text-lg text-[#57534E] mt-2 line-clamp-2">
               {cuvee}
             </p>
           )}
         </div>
 
         {/* Hairline Divider */}
-        <div className="border-b border-neutral-100 dark:border-neutral-800 my-4" />
+        <div className="border-b border-[#E4E1D8] my-4" />
 
         {/* Varietal & Style Row + Footer Row */}
         <div className="w-full flex flex-col gap-4">
@@ -344,21 +344,21 @@ export const WineEstateCard: React.FC<WineEstateCardProps> = ({
               className="w-3 h-3 rounded-full mr-2 shrink-0"
               style={{ backgroundColor: varietalColor }}
             />
-            <span className="font-bold text-sm tracking-wide uppercase text-neutral-900 dark:text-white truncate">
+            <span className="font-bold text-sm tracking-wide uppercase text-[#1A1917] truncate">
               {varietal}
             </span>
-            <span className="text-sm text-neutral-500 ml-auto shrink-0 pl-2">
+            <span className="text-sm text-[#57534E] ml-auto shrink-0 pl-2">
               {style}
             </span>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
-            <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+          <div className="flex items-center justify-between pt-2 border-t border-[#E4E1D8]">
+            <span className="text-xs font-bold text-[#57534E]">
               {cleanAbv}% ABV
             </span>
-            <span className="text-xs font-bold tracking-widest text-neutral-800 dark:text-neutral-200 uppercase inline-flex items-center gap-1.5">
+            <span className="text-xs font-bold tracking-widest text-[#1A1917] uppercase inline-flex items-center gap-1.5">
               <svg
-                className="w-2.5 h-2.5 text-neutral-400 shrink-0"
+                className="w-2.5 h-2.5 text-[#66625B] shrink-0"
                 viewBox="0 0 12 12"
                 fill="currentColor"
                 aria-hidden="true"

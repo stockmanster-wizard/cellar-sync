@@ -8,14 +8,13 @@ import {
   Bottle,
   WineStyle,
   WINE_STYLES,
-  formatSlotLabel,
   normalizeWineStyle,
   getBottleMaturity,
   DrinkingWindowMaturityStatus,
   StorageUnit,
   isSlotInUnit,
 } from '../types/cellar';
-import { Search, Wine, Check, Plus, ArrowUpDown, ChevronDown } from 'lucide-react';
+import { Search, Plus, ArrowUpDown, RotateCcw } from 'lucide-react';
 import { WineLabelBadge } from './WineLabelBadge';
 import { CellarHeaderShell } from './cellar/CellarHeaderShell';
 import { StorageSegmentedTabs } from './cellar/StorageSegmentedTabs';
@@ -24,7 +23,6 @@ import {
   FilterTrack,
   FilterDropdownPill,
   DrinkMeStatusBadge,
-  PrimaryDrinkButton,
   SlotCoordinatesLabel,
 } from './ui/WineCellarDesignSystem';
 
@@ -274,19 +272,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       <CellarHeaderShell
         searchInput={
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search wine, producer, varietal, region..."
-              className="w-full pl-9 pr-8 py-1.5 sm:py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 placeholder:text-slate-400 font-medium"
+              aria-label="Filter inventory"
+              className="w-full pl-9 pr-8 py-2 text-base sm:text-sm bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6B1D2A] text-[#1A1917] placeholder:text-[#57534E] font-medium"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 text-xs font-mono rounded-md cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#57534E] hover:text-[#1A1917] text-xs font-mono rounded-md cursor-pointer"
                 title="Clear search"
                 aria-label="Clear search"
               >
@@ -331,116 +330,176 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         }
       />
 
-      {/* Bottles Inventory List */}
-      {filteredBottles.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 mx-auto flex items-center justify-center text-slate-400 mb-3">
-            <Wine className="w-6 h-6 text-rose-300" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900">No bottles match your filters</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            {searchQuery ||
-            selectedStyle !== 'all' ||
-            selectedVarietal !== 'all' ||
-            selectedZone !== 'all' ||
-            selectedMaturity !== 'all'
-              ? 'Try clearing the search query or reset the style, varietal, maturity, and zone filters.'
-              : 'Your cellar is currently empty. Tap Add Bottle to scan your first wine label!'}
-          </p>
-          <div className="mt-4">
+      {/* Ledger Toolbar: Count, Sort Control & Clear Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="text-xs text-[#57534E] font-medium tabular-nums">
+          Showing <span className="font-semibold text-[#1A1917]">{filteredBottles.length}</span>{' '}
+          {filteredBottles.length === 1 ? 'bottle' : 'bottles'}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {hasActiveFilters && (
             <button
-              onClick={onOpenAddBottle}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-all shadow-xs min-h-[44px]"
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 px-2.5 min-h-9 rounded-xl text-xs font-semibold text-[#6B1D2A] hover:text-[#521520] hover:bg-[#F7ECEE] transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-rose-300" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Clear filters</span>
+            </button>
+          )}
+
+          <div className="relative inline-flex items-center">
+            <ArrowUpDown
+              className="w-3.5 h-3.5 text-[#57534E] absolute left-2.5 pointer-events-none"
+              aria-hidden="true"
+            />
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as 'slot' | 'vintage-desc' | 'vintage-asc' | 'producer')
+              }
+              aria-label="Sort inventory"
+              className="min-h-9 pl-8 pr-7 py-1.5 text-xs font-medium bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl text-[#1A1917] focus:outline-none focus:ring-2 focus:ring-[#6B1D2A] cursor-pointer"
+            >
+              <option value="slot">Slot</option>
+              <option value="vintage-desc">Newest vintage</option>
+              <option value="vintage-asc">Oldest vintage</option>
+              <option value="producer">Producer A–Z</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottles Inventory Ledger */}
+      {filteredBottles.length === 0 ? (
+        <div className="bg-[#FDFCFA] rounded-2xl border border-[#E4E1D8] p-6 sm:p-8">
+          <h3 className="font-serif text-lg font-semibold text-[#1A1917]">
+            {hasActiveFilters ? 'No bottles match your filters' : 'Your cellar inventory is empty'}
+          </h3>
+          <p className="text-xs sm:text-sm text-[#57534E] mt-1.5 max-w-md leading-relaxed">
+            {hasActiveFilters
+              ? 'Clear the search query or reset your active filters to view the rest of your cellar.'
+              : 'Scan a wine label or enter a bottle to begin tracking your collection.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 mt-4">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1.5 px-4 min-h-11 text-xs font-semibold text-[#1A1917] bg-[#F5F4F0] hover:bg-[#EAE7DF] border border-[#E4E1D8] rounded-xl transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-[#57534E]" />
+                <span>Clear filters</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenAddBottle}
+              className="inline-flex items-center gap-1.5 px-4 min-h-11 text-xs font-semibold text-[#FDFCFA] bg-[#6B1D2A] hover:bg-[#521520] rounded-xl transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#FDFCFA]" />
               <span>Add Bottle</span>
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          <div className="text-xs text-slate-500 px-1 font-mono">
-            Showing <span className="font-bold text-slate-800">{filteredBottles.length}</span> bottles
-          </div>
+        <div className="bg-[#FDFCFA] border border-[#E4E1D8] rounded-2xl divide-y divide-[#E4E1D8] overflow-hidden">
+          {filteredBottles.map((bottle) => {
+            const maturity = getBottleMaturity(bottle);
+            const vintageDisplay = bottle.vintage === 'NV' ? 'NV' : String(bottle.vintage);
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredBottles.map((bottle) => {
-              const maturity = getBottleMaturity(bottle);
+            return (
+              <div
+                key={bottle.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectBottle(bottle)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectBottle(bottle);
+                  }
+                }}
+                aria-label={`Inspect ${vintageDisplay} ${bottle.producer}${bottle.wineName ? ` ${bottle.wineName}` : ''}`}
+                className="px-3.5 py-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-[#F5F4F0]/80 focus-visible:outline-none focus-visible:bg-[#F5F4F0] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6B1D2A] transition-colors cursor-pointer group"
+              >
+                {/* Left: Thumbnail & Ledger Metadata */}
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <WineLabelBadge bottle={bottle} size="sm" />
 
-              return (
-                <div
-                  key={bottle.id}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-slate-300 shadow-xs p-4 flex gap-3.5 items-center justify-between group transition-all"
-                >
-                  {/* Left: Thumbnail & Details */}
-                  <div
-                    onClick={() => onSelectBottle(bottle)}
-                    className="flex gap-3 items-center flex-1 min-w-0 cursor-pointer"
-                  >
-                    <WineLabelBadge bottle={bottle} size="sm" />
-
-                    <div className="flex-1 min-w-0">
-                      {/* Standardized Single Flex Header Row: Vintage + VarietalBadge */}
-                      <div className="flex items-center gap-2 mb-1 min-w-0">
-                        <span className="text-sm font-semibold text-stone-700 shrink-0 tabular-nums">
-                          {bottle.vintage === 'NV' ? 'NV' : bottle.vintage}
-                        </span>
-                        <VarietalBadge
-                          varietal={bottle.varietal || 'Blend'}
-                          styleKey={bottle.style}
-                        />
-                      </div>
-
-                      <h4 className="text-sm font-bold text-stone-900 truncate leading-snug">
+                  <div className="flex-1 min-w-0">
+                    {/* Row 1: Vintage + Producer + Wine Name */}
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span className="text-xs font-mono font-semibold text-[#57534E] shrink-0 tabular-nums">
+                        {vintageDisplay}
+                      </span>
+                      <h4 className="font-serif text-sm sm:text-[15px] font-semibold text-[#1A1917] truncate leading-snug">
                         {bottle.producer}
                       </h4>
                       {bottle.wineName && (
-                        <p className="text-xs text-stone-600 truncate">{bottle.wineName}</p>
+                        <span className="hidden sm:inline text-xs text-[#57534E] truncate">
+                          · {bottle.wineName}
+                        </span>
                       )}
+                    </div>
 
-                      {/* Top micro-row: Coordinates */}
+                    {bottle.wineName && (
+                      <p className="sm:hidden text-xs text-[#57534E] truncate mt-0.5">
+                        {bottle.wineName}
+                      </p>
+                    )}
+
+                    {/* Row 2: Varietal, Slot Coordinates & Drinking Window */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                      <VarietalBadge
+                        varietal={bottle.varietal || 'Blend'}
+                        styleKey={bottle.style}
+                      />
                       <SlotCoordinatesLabel
                         slotId={bottle.slotId}
                         storageUnits={storageUnits}
-                        className="mt-1"
+                        className="!text-[#66625B]"
                       />
-
-                      {/* Bottom micro-row: Drinking Window & Status Pill */}
-                      {(bottle.drinkingWindow || maturity) && (
-                        <div className="flex items-center gap-2 text-xs text-stone-600 mt-0.5">
-                          {bottle.drinkingWindow && (
-                            <span className="tabular-nums">
-                              {bottle.drinkingWindow.replace(/\s*[-–]\s*/, ' – ')}
-                            </span>
-                          )}
-                          {maturity && (
-                            <DrinkMeStatusBadge
-                              isDrinkWindow={maturity.status === 'peak'}
-                              label={maturity.label}
-                              badgeClass={maturity.badgeClass}
-                            />
-                          )}
-                        </div>
+                      {bottle.drinkingWindow && (
+                        <span className="text-xs text-[#57534E] tabular-nums">
+                          {bottle.drinkingWindow.replace(/\s*[-–]\s*/, ' – ')}
+                        </span>
+                      )}
+                      {maturity && (
+                        <DrinkMeStatusBadge
+                          isDrinkWindow={maturity.status === 'peak'}
+                          label={maturity.label}
+                          badgeClass={maturity.badgeClass}
+                        />
                       )}
                     </div>
                   </div>
-
-                  {/* Right: Quick Action Drink Button */}
-                  <div className="shrink-0 flex items-center gap-1.5">
-                    <PrimaryDrinkButton
-                      variant="compact"
-                      onClick={() => onQuickConsume(bottle)}
-                      title="Uncork & log consumption"
-                      aria-label={`Mark ${bottle.producer} as consumed`}
-                    >
-                      <Check className="w-3.5 h-3.5 text-white" />
-                      <span>Drink</span>
-                    </PrimaryDrinkButton>
-                  </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Right: Compact Uncork Action */}
+                <div className="shrink-0 flex items-center">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onQuickConsume(bottle);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.stopPropagation();
+                      }
+                    }}
+                    title="Uncork & log consumption"
+                    aria-label={`Uncork ${bottle.producer}`}
+                    className="min-h-10 sm:min-h-9 px-3 rounded-xl border border-[#E4E1D8] bg-[#FDFCFA] text-[#1A1917] hover:bg-[#6B1D2A] hover:border-[#6B1D2A] hover:text-[#FDFCFA] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                  >
+                    Uncork
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

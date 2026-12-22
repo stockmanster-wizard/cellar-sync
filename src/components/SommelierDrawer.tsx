@@ -141,7 +141,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
     <aside
       role="dialog"
       aria-label="Cellar Pull Sheet"
-      className={`fixed z-40 inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom,16px))] sm:bottom-[calc(3.25rem+env(safe-area-inset-bottom,16px))] bg-[#F5F4F0] text-[#1A1917] border-t border-[#E4E1D8] rounded-t-2xl shadow-2xl flex flex-col transition-[height] duration-200 xl:w-[400px] xl:top-14 xl:right-0 xl:bottom-0 xl:left-auto xl:h-auto xl:rounded-none xl:border-t-0 xl:border-l ${isMobilePeek ? 'h-[72px]' : 'h-[65dvh]'}`}
+      className={`fixed z-40 inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom,16px))] sm:bottom-[calc(3.25rem+env(safe-area-inset-bottom,16px))] bg-[#F5F4F0] text-[#1A1917] border-t border-[#E4E1D8] rounded-t-2xl shadow-2xl flex flex-col transition-[height] duration-200 lg:w-[400px] lg:top-14 lg:right-0 lg:bottom-0 lg:left-auto lg:h-auto lg:rounded-none lg:border-t-0 lg:border-l ${isMobilePeek ? 'h-[72px]' : 'h-[65dvh]'}`}
     >
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#E4E1D8] shrink-0">
         <button type="button" disabled={!isMobilePeek} onClick={() => setIsMobilePeek(false)} className={`flex items-center gap-2 min-w-0 text-left ${isMobilePeek ? 'cursor-pointer flex-1' : 'cursor-default'}`}>
@@ -152,7 +152,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
               {isMobilePeek ? 'Viewing rack · Tap to expand picks' : `${bottles.length} active ${bottles.length === 1 ? 'bottle' : 'bottles'} indexed`}
             </p>
           </div>
-          {isMobilePeek && <ChevronUp className="w-4 h-4 text-[#57534E] ml-auto xl:hidden shrink-0" />}
+          {isMobilePeek && <ChevronUp className="w-4 h-4 text-[#57534E] ml-auto lg:hidden shrink-0" />}
         </button>
         <div className="flex items-center gap-1 shrink-0">
           {(result || error) && !isMobilePeek && (
@@ -164,7 +164,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
         </div>
       </div>
 
-      <div className={`${isMobilePeek ? 'hidden xl:flex' : 'flex'} flex-col flex-1 min-h-0`}>
+      <div className={`${isMobilePeek ? 'hidden lg:flex' : 'flex'} flex-col flex-1 min-h-0`}>
         <form onSubmit={(e) => { e.preventDefault(); submitQuery(query, null); }} className="p-3.5 border-b border-[#E4E1D8] shrink-0">
           <div className="flex items-center gap-2">
             <input
@@ -257,7 +257,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
                         </div>
                         {reason && <p className="text-xs text-[#1A1917]/90 leading-snug">{reason}</p>}
                         <div className="grid grid-cols-2 gap-2 pt-1">
-                          <button type="button" onClick={() => { onLocateBottle(bottle); if (window.innerWidth < 1280) setIsMobilePeek(true); }} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-[#E4E1D8] bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#1A1917] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                          <button type="button" onClick={() => { onLocateBottle(bottle); if (window.innerWidth < 1024) setIsMobilePeek(true); }} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-[#E4E1D8] bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#1A1917] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                             <MapPin className="w-3.5 h-3.5 text-[#57534E] shrink-0" />
                             <span>Locate on rack</span>
                           </button>

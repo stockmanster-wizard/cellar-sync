@@ -28,19 +28,19 @@ export const CellarHeaderShell: React.FC<CellarHeaderShellProps> = ({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   return (
-    <div className={`w-full flex flex-col gap-1.5 sm:gap-3 p-2 sm:p-4 bg-white rounded-2xl border border-slate-100 shadow-sm ${className}`}>
+    <div className={`w-full flex flex-col gap-2 sm:gap-2.5 pb-3 sm:pb-3.5 border-b border-[#E4E1D8] ${className}`}>
       {/* Tier 1: Search + Mobile Filters Toggle */}
-      <div className="w-full flex items-center gap-1.5">
+      <div className="w-full flex items-center gap-2">
         <div className="flex-1 min-w-0">{searchInput}</div>
         <button
           type="button"
           onClick={() => setMobileFiltersOpen((prev) => !prev)}
           aria-expanded={mobileFiltersOpen}
           aria-label="Toggle filters"
-          className={`sm:hidden shrink-0 h-[38px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+          className={`sm:hidden shrink-0 min-h-11 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
             mobileFiltersOpen
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              ? 'bg-[#1A1917] text-[#FDFCFA] border-[#1A1917]'
+              : 'bg-[#FDFCFA] border-[#D1CCC0] text-[#1A1917] hover:bg-[#EFECE5]'
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -61,7 +61,7 @@ export const CellarHeaderShell: React.FC<CellarHeaderShellProps> = ({
       </div>
 
       {/* Optional Collapsible Slide-Down Legend Drawer */}
-      {legendDrawer && <div className="w-full pt-1 border-t border-slate-100">{legendDrawer}</div>}
+      {legendDrawer && <div className="w-full pt-2 border-t border-[#E4E1D8]">{legendDrawer}</div>}
     </div>
   );
 };
