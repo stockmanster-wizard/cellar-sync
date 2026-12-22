@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { generateSommelierTastingNotes } from './src/domain/cellar/tastingGenerator';
+import { APP_VERSION } from './src/data/releases';
 
 dotenv.config();
 
@@ -148,8 +149,10 @@ async function startServer() {
 
   // Health endpoint
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       status: 'ok',
+      appVersion: APP_VERSION,
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
       timestamp: new Date().toISOString(),
     });

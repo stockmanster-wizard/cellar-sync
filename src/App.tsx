@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { useCellarStore } from './services/cellarStore';
 import { Bottle, SlotId, WineStyle, WINE_STYLES, SOMMELIER_WINE_STYLE_ORDER, formatSlotLabel, normalizeWineStyle, isSlotInUnit, getUnitSlotPrefix, parseSlotCoordinates, getBottleMaturity, getMatchingCellarStock, DrinkingWindowMaturityStatus } from './types/cellar';
 import { Header } from './components/Header';
@@ -14,6 +14,8 @@ import { InventoryView } from './components/InventoryView';
 import { HistoryView } from './components/HistoryView';
 import { SplashScreen } from './components/SplashScreen';
 import { SommelierDrawer } from './components/SommelierDrawer';
+import { WhatsNewModal } from './components/WhatsNewModal';
+import { APP_VERSION, LAST_SEEN_VERSION_KEY, RELEASES, ReleaseNote, getReleasesSince } from './data/releases';
 
 const LogConsumptionModal = lazy(() => import('./components/LogConsumptionModal').then((m) => ({ default: m.LogConsumptionModal })));
 const AddBottleModal = lazy(() => import('./components/AddBottleModal').then((m) => ({ default: m.AddBottleModal })));
@@ -42,6 +44,7 @@ import {
   Info,
   SlidersHorizontal,
   RotateCcw,
+  RefreshCw,
   X
 } from 'lucide-react';
 
@@ -125,6 +128,128 @@ export default function App() {
   const [sommelierFocusBottleId, setSommelierFocusBottleId] = useState<string | null>(null);
   const [sommelierRequestNonce, setSommelierRequestNonce] = useState(0);
   const [highlightedBottleIds, setHighlightedBottleIds] = useState<Set<string>>(() => new Set());
+
+  // What's New catch-up & live stale-tab update detector state
+  const [unseenReleases, setUnseenReleases] = useState<ReleaseNote[]>([]);
+  const [hasUnreadUpdates, setHasUnreadUpdates] = useState(false);
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [whatsNewModalReleases, setWhatsNewModalReleases] = useState<ReleaseNote[]>(() => RELEASES.slice(0, 4));
+  const [whatsNewModalUnseenVersions, setWhatsNewModalUnseenVersions] = useState<Set<string>>(() => new Set());
+  const evaluatedUpdatesUidRef = useRef<string | null>(null);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const lastHealthCheckRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!currentUser) {
+      evaluatedUpdatesUidRef.current = null;
+      setHasUnreadUpdates(false);
+      setUnseenReleases([]);
+      return;
+    }
+    if (isHydrating) return;
+    if (evaluatedUpdatesUidRef.current === currentUser.uid) return;
+    evaluatedUpdatesUidRef.current = currentUser.uid;
+
+    let lastSeen: string | null = null;
+    try {
+      lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    } catch {
+      lastSeen = null;
+    }
+
+    if (lastSeen === null) {
+      if (bottles.length > 0) {
+        const pending = getReleasesSince(null);
+        setUnseenReleases(pending);
+        setHasUnreadUpdates(pending.length > 0);
+      } else {
+        try {
+          localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION);
+        } catch {
+          // Ignore storage errors in restricted contexts
+        }
+        setUnseenReleases([]);
+        setHasUnreadUpdates(false);
+      }
+      return;
+    }
+
+    const pending = getReleasesSince(lastSeen);
+    setUnseenReleases(pending);
+    setHasUnreadUpdates(pending.length > 0);
+  }, [currentUser, isHydrating, bottles.length]);
+
+  useEffect(() => {
+    if (!currentUser || updateAvailable) return;
+
+    const checkForUpdate = async () => {
+      const now = Date.now();
+      if (now - lastHealthCheckRef.current < 60_000) return;
+      lastHealthCheckRef.current = now;
+
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.appVersion && data.appVersion !== APP_VERSION) {
+          setUpdateAvailable(true);
+        }
+      } catch {
+        // Ignore transient network failures
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkForUpdate();
+      }
+    };
+
+    const handleFocus = () => {
+      void checkForUpdate();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [currentUser, updateAvailable]);
+
+  const markUpdatesSeen = () => {
+    try {
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION);
+    } catch {
+      // Ignore storage errors
+    }
+    setHasUnreadUpdates(false);
+    setUnseenReleases([]);
+  };
+
+  const handleOpenWhatsNewFromPill = () => {
+    const toShow = unseenReleases.length > 0 ? unseenReleases : RELEASES.slice(0, 4);
+    setWhatsNewModalReleases(toShow);
+    setWhatsNewModalUnseenVersions(new Set(unseenReleases.map((r) => r.version)));
+    markUpdatesSeen();
+    setIsWhatsNewOpen(true);
+  };
+
+  const handleOpenWhatsNewFromMenu = () => {
+    setWhatsNewModalReleases(RELEASES.slice(0, 4));
+    setWhatsNewModalUnseenVersions(new Set(unseenReleases.map((r) => r.version)));
+    markUpdatesSeen();
+    setIsWhatsNewOpen(true);
+  };
+
+  const handleDismissWhatsNewPill = () => {
+    markUpdatesSeen();
+  };
+
+  const handleTrySommelierFromWhatsNew = () => {
+    setIsWhatsNewOpen(false);
+    handleOpenSommelier();
+  };
 
   const handleOpenSommelier = () => {
     setSommelierInitialQuery('');
@@ -730,6 +855,8 @@ export default function App() {
           setIsStorageModalOpen(true);
         }}
         onOpenSommelier={handleOpenSommelier}
+        hasUnreadUpdates={hasUnreadUpdates}
+        onOpenWhatsNew={handleOpenWhatsNewFromMenu}
         currentUser={currentUser}
         onLogOut={handleLogOut}
         activeCount={activeBottles.length - stagingBottles.length}
@@ -740,6 +867,34 @@ export default function App() {
       {/* Main Responsive Canvas */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 sm:px-6 pt-1.5 pb-4 sm:py-5 space-y-2.5 sm:space-y-6">
         
+        {/* Quiet Dismissible What's New Catch-Up Strip */}
+        {hasUnreadUpdates && !isWhatsNewOpen && (
+          <div className="bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5 shadow-2xs">
+            <p className="text-xs text-[#1A1917] leading-snug min-w-0">
+              <span className="font-semibold">What&apos;s new in CellarSync</span>
+              <span className="text-[#57534E]"> — Ask your cellar, Warm Editorial design &amp; more</span>
+            </p>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenWhatsNewFromPill}
+                className="px-2.5 py-1.5 text-xs font-semibold text-[#6B1D2A] hover:bg-[#6B1D2A]/5 rounded-lg transition-colors whitespace-nowrap cursor-pointer min-h-9"
+              >
+                See what&apos;s new
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissWhatsNewPill}
+                aria-label="Dismiss what's new"
+                title="Dismiss"
+                className="min-h-9 min-w-9 flex items-center justify-center text-[#57534E] hover:text-[#1A1917] hover:bg-[#F5F4F0] rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Empty State Onboarding Hero (When First Loaded / Cleared) */}
         {isCellarEmpty && currentTab === 'map' && (
           <div className="bg-[#FDFCFA] rounded-3xl border border-[#E4E1D8] p-6 sm:p-8 shadow-xs relative overflow-hidden">
@@ -1233,6 +1388,38 @@ export default function App() {
         initialEditingUnitId={editingStorageUnitId}
       />
       </Suspense>
+
+      {/* Live Stale-Tab Update Banner */}
+      {updateAvailable && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-16 lg:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-50 bg-[#FDFCFA] border border-[#E4E1D8] text-[#1A1917] px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-between gap-3 text-xs animate-in fade-in slide-in-from-bottom duration-200 sm:max-w-sm"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <RefreshCw className="w-3.5 h-3.5 text-[#6B1D2A] shrink-0" />
+            <span className="font-medium leading-snug">
+              A newer version of CellarSync is ready.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-3 py-1.5 rounded-xl bg-[#6B1D2A] hover:bg-[#521520] text-white font-semibold text-xs transition-colors cursor-pointer shrink-0 min-h-9"
+          >
+            Refresh
+          </button>
+        </div>
+      )}
+
+      {/* MODAL: What's New Catch-Up Sheet */}
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        onClose={() => setIsWhatsNewOpen(false)}
+        releases={whatsNewModalReleases}
+        unseenVersions={whatsNewModalUnseenVersions}
+        onTrySommelier={handleTrySommelierFromWhatsNew}
+      />
 
       {/* DRAWER: Built-In Cellar Sommelier ("Cellar Pull Sheet") */}
       <SommelierDrawer

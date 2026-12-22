@@ -6,6 +6,7 @@
 import React, { useState, useRef } from 'react';
 import { Plus, Wine, Download, Upload, Trash2, CheckCircle2, SlidersHorizontal, Layers, LogOut, Copy, Check, BookOpen } from 'lucide-react';
 import { AuthUser } from '../types/auth';
+import { APP_VERSION } from '../data/releases';
 
 interface HeaderProps {
   currentTab: 'map' | 'inventory' | 'history' | 'audit';
@@ -17,6 +18,8 @@ interface HeaderProps {
   onImportBackup: (jsonStr: string) => void;
   onOpenStorageManager?: () => void;
   onOpenSommelier?: () => void;
+  hasUnreadUpdates?: boolean;
+  onOpenWhatsNew?: () => void;
   currentUser?: AuthUser | null;
   onLogOut?: () => void;
   activeCount: number;
@@ -34,6 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
   onImportBackup,
   onOpenStorageManager,
   onOpenSommelier,
+  hasUnreadUpdates,
+  onOpenWhatsNew,
   currentUser,
   onLogOut,
   activeCount,
@@ -295,7 +300,7 @@ export const Header: React.FC<HeaderProps> = ({
                 setProfileOpen(!profileOpen);
                 setMenuOpen(false);
               }}
-              className="p-1 text-[#1A1917] rounded-xl transition-colors cursor-pointer border border-[#E4E1D8] hover:border-[#CFCAC0] bg-[#FDFCFA] hover:bg-[#F5F4F0] flex items-center justify-center min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
+              className="relative p-1 text-[#1A1917] rounded-xl transition-colors cursor-pointer border border-[#E4E1D8] hover:border-[#CFCAC0] bg-[#FDFCFA] hover:bg-[#F5F4F0] flex items-center justify-center min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
               title={currentUser ? `${currentUser.displayName} (${currentUser.email})` : 'User Profile'}
               aria-label="User Profile"
             >
@@ -311,6 +316,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="w-7 h-7 rounded-lg bg-[#1A1917] text-[#FDFCFA] font-serif font-semibold text-xs flex items-center justify-center tracking-tight shadow-xs select-none">
                   {monogram}
                 </div>
+              )}
+              {hasUnreadUpdates && (
+                <span
+                  aria-label="Unread updates"
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#6B1D2A] ring-2 ring-[#FDFCFA]"
+                />
               )}
             </button>
 
@@ -411,14 +422,27 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
 
                   {/* Release Version Footer */}
-                  <div className="pt-2 border-t border-[#E4E1D8] flex items-center justify-between text-[11px] text-[#57534E]">
-                    <span>Release</span>
-                    <span
-                      className="text-[11px] font-mono font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md"
-                      title="Live Build Version: Warm Editorial Redesign"
+                  <div className="pt-2 border-t border-[#E4E1D8]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onOpenWhatsNew?.();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-[11px] text-[#57534E] hover:text-[#1A1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer"
+                      title={`Live Build Version: What's New & Live Update Alerts (${APP_VERSION})`}
                     >
-                      v1.4.0-editorial-redesign
-                    </span>
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#1A1917]">
+                        <span>What&apos;s new</span>
+                        <span aria-hidden="true" className="text-[#57534E]">·</span>
+                        <span className="font-mono font-semibold text-[#6B1D2A]">
+                          {APP_VERSION}
+                        </span>
+                      </span>
+                      {hasUnreadUpdates && (
+                        <span className="w-2 h-2 rounded-full bg-[#6B1D2A] shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
                   </div>
                 </div>
               </>

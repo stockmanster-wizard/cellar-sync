@@ -1,0 +1,97 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+export const APP_VERSION = 'v1.4.1-whats-new';
+export const APP_VERSION_SHORT = 'v1.4.1';
+export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
+
+export interface ReleaseNote {
+  version: string;
+  fullVersion: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+  actionId?: 'open-sommelier';
+  actionLabel?: string;
+}
+
+export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.1',
+    fullVersion: 'v1.4.1-whats-new',
+    title: "What's New & Live Update Alerts",
+    summary: 'Stay current effortlessly whenever fresh cellar improvements arrive.',
+    highlights: [
+      'Automatic refresh prompt if you leave a tab open across updates, so you never miss a fix.',
+      "On-demand What's New sheet inside your profile menu whenever you want to catch up.",
+    ],
+  },
+  {
+    version: 'v1.4.0',
+    fullVersion: 'v1.4.0-editorial-redesign',
+    title: 'Warm Editorial Redesign',
+    summary: 'A calmer paper-and-limestone cellar designed to keep focus on your bottles.',
+    highlights: [
+      'Calmer limestone and paper palette with Playfair Display headings and quieter empty rack slots.',
+      'Dense, sortable Inventory ledger so you can scan vintages, windows, and slots at a glance.',
+      'Plain, everyday cellar language throughout every menu, filter, and shelf.',
+    ],
+  },
+  {
+    version: 'v1.3.1',
+    fullVersion: 'v1.3.1-drink-sheet',
+    title: 'Faster Single-Step Drink Sheet & Smarter Tasting Log',
+    summary: 'Log an uncorked bottle in seconds and keep closer track of cellar favorites.',
+    highlights: [
+      '5-second uncork flow with touch-safe stars, 1-tap quick chips, and an always-visible note box.',
+      'Local-time date fix plus accurate Worth Revisiting and Favorites Running Low alerts.',
+    ],
+  },
+  {
+    version: 'v1.3.0',
+    fullVersion: 'v1.3.0-ask-cellar',
+    title: 'Ask Your Cellar — Built-In Sommelier',
+    summary: 'Instant pairing ideas and bottle pulls grounded strictly in your live racks.',
+    highlights: [
+      'Non-blocking Cellar Pull Sheet (⌘K on desktop, Ask tab on mobile) with Claret rack highlighting.',
+      '1-tap Pair this from any bottle sheet for tailored food pairings and serving advice.',
+    ],
+    actionId: 'open-sommelier',
+    actionLabel: 'Try Ask your cellar',
+  },
+];
+
+export function getReleasesSince(lastSeenVersion: string | null): ReleaseNote[] {
+  if (lastSeenVersion === APP_VERSION) {
+    return [];
+  }
+
+  if (!lastSeenVersion || !lastSeenVersion.trim()) {
+    return RELEASES.slice(0, 4);
+  }
+
+  const normalized = lastSeenVersion.trim();
+  if (normalized === APP_VERSION || normalized === APP_VERSION_SHORT) {
+    return [];
+  }
+
+  const matchedIndex = RELEASES.findIndex(
+    (release) =>
+      normalized === release.fullVersion ||
+      normalized === release.version ||
+      normalized.startsWith(`${release.version}-`)
+  );
+
+  if (matchedIndex === 0) {
+    return [];
+  }
+
+  if (matchedIndex > 0) {
+    return RELEASES.slice(0, Math.min(matchedIndex, 4));
+  }
+
+  // Older unrecognized version (e.g. v1.2.10): return latest 3 so returning users catch up cleanly
+  return RELEASES.slice(0, 3);
+}
