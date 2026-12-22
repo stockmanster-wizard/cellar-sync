@@ -19,13 +19,10 @@ import {
 import {
   Wine,
   RotateCcw,
-  Sparkles,
-  Compass,
-  Clock,
-  AlertTriangle,
   ExternalLink,
-  MapPin,
   Search,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 import { WineLabelBadge } from './WineLabelBadge';
 import { HalfStarRating } from './HalfStarRating';
@@ -36,8 +33,6 @@ import {
   FilterTrack,
   FilterDropdownPill,
 } from './ui/WineCellarDesignSystem';
-import { InsightCardContainer } from './ui/InsightCardContainer';
-import { InsightCard } from './ui/InsightCard';
 
 interface HistoryViewProps {
   consumedBottles: Bottle[];
@@ -49,19 +44,10 @@ interface HistoryViewProps {
   onOpenAddBottle: () => void;
 }
 
-function formatRelativeTimeAgo(isoDate?: string): string {
-  if (!isoDate) return 'Recently';
-  const time = new Date(isoDate).getTime();
-  if (Number.isNaN(time)) return 'Recently';
-  const diffDays = Math.max(0, Math.floor((Date.now() - time) / 86400000));
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 30) return `${diffDays} days ago`;
-  const diffMonths = Math.round(diffDays / 30);
-  if (diffMonths <= 1) return '1 mo ago';
-  if (diffMonths < 12) return `${diffMonths} mos ago`;
-  const diffYears = (diffDays / 365).toFixed(1).replace(/\.0$/, '');
-  return `${diffYears} yrs ago`;
+function normalizeCuveeKey(bottle: Pick<Bottle, 'producer' | 'wineName'>): string {
+  const producer = bottle.producer.toLowerCase().trim().replace(/\s+/g, ' ');
+  const wineName = (bottle.wineName || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return `${producer}::${wineName}`;
 }
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
@@ -76,6 +62,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [selectedStyle, setSelectedStyle] = useState<string>('all');
   const [selectedRating, setSelectedRating] = useState<'all' | '5' | '4+' | 'unrated'>('all');
   const [onlyDepleted, setOnlyDepleted] = useState(false);
+  const [onlyLowStockFavorites, setOnlyLowStockFavorites] = useState(false);
 
   // Sort by consumption date descending (most recent first)
   const sortedConsumed = useMemo(() => {
@@ -173,199 +160,157 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       : ratingCounts.unrated;
 
   // =========================================================================
-  // PALATE INTELLIGENCE ENGINE: THREE DECISION CARDS
+  // ACCURATE TASTING LOG SUMMARY & VERIFIED ACTIONABLE NUDGES
   // =========================================================================
 
-  // 1. RECENT PALATE SHIFT (Velocity & Exploration over trailing 30-60 days)
-  const palateShiftInsight = useMemo(() => {
-    if (sortedConsumed.length === 0) return null;
-
-    const nowMs = Date.now();
-    const recent30 = sortedConsumed.filter((b) => {
-      const d = getBottleConsumption(b)?.date || b.consumedAt;
-      if (!d) return false;
-      return (nowMs - new Date(d).getTime()) / 86400000 <= 30;
-    });
-    const recent60 = sortedConsumed.filter((b) => {
-      const d = getBottleConsumption(b)?.date || b.consumedAt;
-      if (!d) return false;
-      return (nowMs - new Date(d).getTime()) / 86400000 <= 60;
-    });
-
-    const cohort =
-      recent30.length >= 2
-        ? { list: recent30, windowLabel: 'past 30 days' }
-        : recent60.length >= 2
-        ? { list: recent60, windowLabel: 'past 60 days' }
-        : { list: sortedConsumed, windowLabel: 'recent logs' };
-
-    const styleMap = new Map<WineStyle, Bottle[]>();
-    cohort.list.forEach((b) => {
-      const normStyle = normalizeWineStyle(b.style);
-      const arr = styleMap.get(normStyle) || [];
-      arr.push(b);
-      styleMap.set(normStyle, arr);
-    });
-
-    let dominantStyle: WineStyle = normalizeWineStyle(cohort.list[0].style);
-    let dominantBottles: Bottle[] = cohort.list;
-    let maxCount = 0;
-
-    styleMap.forEach((arr, style) => {
-      if (arr.length > maxCount) {
-        maxCount = arr.length;
-        dominantStyle = style;
-        dominantBottles = arr;
+  const averageRating = useMemo(() => {
+    let sum = 0;
+    let count = 0;
+    sortedConsumed.forEach((b) => {
+      const r = getBottleConsumption(b)?.rating ?? null;
+      if (typeof r === 'number' && r > 0) {
+        sum += r;
+        count += 1;
       }
     });
-
-    const pct = Math.round((maxCount / cohort.list.length) * 100);
-    const regions = Array.from(
-      new Set(
-        dominantBottles
-          .map((b) => b.region.split('/')[0].trim())
-          .filter(Boolean)
-      )
-    ).slice(0, 2);
-
-    const styleMeta = WINE_STYLES[dominantStyle] || WINE_STYLES['Medium-Bodied Red Wine'];
-
-    return {
-      style: dominantStyle,
-      styleMeta,
-      percentage: pct,
-      count: maxCount,
-      totalInCohort: cohort.list.length,
-      windowLabel: cohort.windowLabel,
-      regionHighlight: regions.length > 0 ? regions.join(' & ') : dominantBottles[0]?.country || 'Cellar Selection',
-    };
+    return count > 0 ? sum / count : null;
   }, [sortedConsumed]);
 
-  // 2. SLIPPED THROUGH THE CRACKS (The Revisit Engine: >= 4.0★ + in-stock in cellar, oldest uncorked first)
-  const slippedThroughInsight = useMemo(() => {
-    if (sortedConsumed.length === 0) return null;
+  // 1. WORTH REVISITING (Strict: rating >= 4.0, >= 45 days since last uncorked, AND >= 1 active bottle in drinking window 'peak')
+  const revisitCandidates = useMemo(() => {
+    if (sortedConsumed.length === 0) return [];
 
-    const getProducerSiblingStock = (target: Bottle) => {
-      const targetProd = target.producer.toLowerCase().trim();
-      const targetName = (target.wineName || '').toLowerCase().trim();
-      return activeBottles.filter(
-        (b) =>
-          b.status !== 'consumed' &&
-          b.producer.toLowerCase().trim() === targetProd &&
-          (b.wineName || '').toLowerCase().trim() !== targetName
+    const nowMs = Date.now();
+    const cuveeMap = new Map<
+      string,
+      {
+        consumedBottle: Bottle;
+        rating: number;
+        latestTimeMs: number;
+        stock: Bottle[];
+      }
+    >();
+
+    // sortedConsumed is ordered most-recent-first, so first occurrence per cuvée holds the most recent consumption date
+    for (const b of sortedConsumed) {
+      const key = normalizeCuveeKey(b);
+      const evalData = getBottleConsumption(b);
+      const rating = evalData?.rating ?? 0;
+      const rawDate = evalData?.date || b.consumedAt;
+      const timeMs = rawDate ? new Date(rawDate).getTime() : Number.NaN;
+
+      const existing = cuveeMap.get(key);
+      if (existing) {
+        if (rating > existing.rating) {
+          existing.rating = rating;
+          existing.consumedBottle = b;
+        }
+        continue;
+      }
+
+      if (Number.isNaN(timeMs)) continue;
+
+      const matchingStock = getMatchingCellarStock(b, activeBottles);
+      const readyStock = matchingStock.filter(
+        (active) => getBottleMaturity(active)?.status === 'peak'
       );
-    };
 
-    const candidates = sortedConsumed
-      .map((b) => {
-        const evalData = getBottleConsumption(b);
-        const rating = evalData?.rating ?? 0;
-        const rawDate = evalData?.date || b.consumedAt;
-        const timeMs = rawDate ? new Date(rawDate).getTime() : Date.now();
-        const exactStock = getMatchingCellarStock(b, activeBottles);
-        const siblingStock = exactStock.length === 0 ? getProducerSiblingStock(b) : [];
-        const stock = exactStock.length > 0 ? exactStock : siblingStock;
-        return {
-          consumedBottle: b,
-          rating,
-          rawDate,
-          timeMs,
-          stock,
-          isSiblingMatch: exactStock.length === 0 && siblingStock.length > 0,
-        };
-      })
-      .filter((item) => item.rating >= 4.0 && item.stock.length > 0);
-
-    if (candidates.length === 0) {
-      // Fallback: any consumed bottle that still has matching or sibling stock in cellar
-      const anyWithStock = sortedConsumed
-        .map((b) => {
-          const exactStock = getMatchingCellarStock(b, activeBottles);
-          const siblingStock = exactStock.length === 0 ? getProducerSiblingStock(b) : [];
-          const stock = exactStock.length > 0 ? exactStock : siblingStock;
-          return {
-            consumedBottle: b,
-            rating: getBottleConsumption(b)?.rating ?? null,
-            rawDate: getBottleConsumption(b)?.date || b.consumedAt,
-            timeMs: new Date(getBottleConsumption(b)?.date || b.consumedAt || Date.now()).getTime(),
-            stock,
-            isSiblingMatch: exactStock.length === 0 && siblingStock.length > 0,
-          };
-        })
-        .filter((item) => item.stock.length > 0);
-
-      if (anyWithStock.length === 0) return null;
-      anyWithStock.sort((a, b) => a.timeMs - b.timeMs);
-      return anyWithStock[0];
+      cuveeMap.set(key, {
+        consumedBottle: b,
+        rating,
+        latestTimeMs: timeMs,
+        stock: readyStock,
+      });
     }
 
-    // Prioritize exact cuvée matches first, then oldest uncorked, then highest rating
-    candidates.sort(
-      (a, b) =>
-        Number(a.isSiblingMatch) - Number(b.isSiblingMatch) ||
-        a.timeMs - b.timeMs ||
-        (b.rating || 0) - (a.rating || 0)
-    );
-    return candidates[0];
-  }, [sortedConsumed, activeBottles]);
-
-  // 3. DEPLETION / LOW STOCK (1 bottle left in cellar or recently depleted favorite)
-  const depletionInsight = useMemo(() => {
-    if (sortedConsumed.length === 0) return null;
-
-    const evaluated = sortedConsumed.map((targetBottle) => {
-      const evalData = getBottleConsumption(targetBottle);
-      const rating = evalData?.rating ?? 0;
-      const exactMatches = activeBottles.filter(
-        (b) =>
-          b.producer.toLowerCase().trim() === targetBottle.producer.toLowerCase().trim() &&
-          (b.wineName || '').toLowerCase().trim() === (targetBottle.wineName || '').toLowerCase().trim()
-      );
-      const siblingMatches = activeBottles.filter(
-        (b) =>
-          b.producer.toLowerCase().trim() === targetBottle.producer.toLowerCase().trim() &&
-          (b.wineName || '').toLowerCase().trim() !== (targetBottle.wineName || '').toLowerCase().trim()
-      );
-      return {
-        consumedBottle: targetBottle,
-        rating,
-        exactMatches,
-        siblingMatches,
-      };
+    const qualifying = Array.from(cuveeMap.values()).filter((item) => {
+      const daysSince = (nowMs - item.latestTimeMs) / 86400000;
+      return item.rating >= 4.0 && daysSince >= 45 && item.stock.length > 0;
     });
 
-    // Prefer a high-rated bottle with exactly 1 bottle of this cuvée left in the cellar (avoiding duplicating Card 2 if possible)
-    const oneLeftCandidates = evaluated.filter(
-      (item) =>
-        item.exactMatches.length === 1 &&
-        (!slippedThroughInsight || item.consumedBottle.id !== slippedThroughInsight.consumedBottle.id)
+    // Oldest uncorked first, then highest rating
+    qualifying.sort(
+      (a, b) => a.latestTimeMs - b.latestTimeMs || b.rating - a.rating
     );
 
-    if (oneLeftCandidates.length > 0) {
-      oneLeftCandidates.sort((a, b) => b.rating - a.rating);
-      return oneLeftCandidates[0];
+    return qualifying;
+  }, [sortedConsumed, activeBottles]);
+
+  const topRevisitPick = revisitCandidates.length > 0 ? revisitCandidates[0] : null;
+
+  // 2. FAVORITES RUNNING LOW (Strict: rating >= 4.0, deduplicated by normalized producer + wineName, AND exactMatches.length <= 1)
+  const lowStockFavorites = useMemo(() => {
+    if (sortedConsumed.length === 0) return [];
+
+    const deduped = new Map<
+      string,
+      {
+        key: string;
+        consumedBottle: Bottle;
+        rating: number;
+        exactMatches: Bottle[];
+      }
+    >();
+
+    for (const targetBottle of sortedConsumed) {
+      const evalData = getBottleConsumption(targetBottle);
+      const rating = evalData?.rating ?? 0;
+      if (rating < 4.0) continue;
+
+      const key = normalizeCuveeKey(targetBottle);
+      const existing = deduped.get(key);
+      if (existing) {
+        if (rating > existing.rating) {
+          existing.rating = rating;
+          existing.consumedBottle = targetBottle;
+        }
+        continue;
+      }
+
+      const exactMatches = activeBottles.filter(
+        (active) =>
+          active.status !== 'consumed' && normalizeCuveeKey(active) === key
+      );
+
+      if (exactMatches.length <= 1) {
+        deduped.set(key, {
+          key,
+          consumedBottle: targetBottle,
+          rating,
+          exactMatches,
+        });
+      }
     }
 
-    // Otherwise any bottle with 1 of this cuvée left in the cellar
-    const anyOneLeft = evaluated.filter((item) => item.exactMatches.length === 1);
-    if (anyOneLeft.length > 0) {
-      anyOneLeft.sort((a, b) => b.rating - a.rating);
-      return anyOneLeft[0];
+    const list = Array.from(deduped.values());
+    list.sort(
+      (a, b) =>
+        b.rating - a.rating || a.exactMatches.length - b.exactMatches.length
+    );
+    return list;
+  }, [sortedConsumed, activeBottles]);
+
+  const lowStockFavoriteKeys = useMemo(() => {
+    return new Set(lowStockFavorites.map((item) => item.key));
+  }, [lowStockFavorites]);
+
+  useEffect(() => {
+    if (onlyLowStockFavorites && lowStockFavorites.length === 0) {
+      setOnlyLowStockFavorites(false);
     }
+  }, [onlyLowStockFavorites, lowStockFavorites.length]);
 
-    // Otherwise highest-rated depleted cuvée (0 exact matches left in cellar)
-    const depleted = evaluated.filter((item) => item.exactMatches.length === 0);
-    if (depleted.length > 0) {
-      depleted.sort((a, b) => b.rating - a.rating);
-      return depleted[0];
-    }
-
-    return evaluated[0];
-  }, [sortedConsumed, activeBottles, slippedThroughInsight]);
-
-  // Filtered archive list driven by CellarHeaderShell controls
+  // Filtered archive list driven by CellarHeaderShell controls + Low-Stock Favorites nudge
   const visibleConsumed = useMemo(() => {
     let result = [...sortedConsumed];
+
+    // Favorites running low filter
+    if (onlyLowStockFavorites) {
+      result = result.filter((b) => {
+        const rating = getBottleConsumption(b)?.rating ?? 0;
+        return rating >= 4.0 && lowStockFavoriteKeys.has(normalizeCuveeKey(b));
+      });
+    }
 
     // Style filter
     if (selectedStyle !== 'all') {
@@ -415,13 +360,23 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     }
 
     return result;
-  }, [sortedConsumed, selectedStyle, selectedRating, onlyDepleted, searchQuery, activeBottles]);
+  }, [
+    sortedConsumed,
+    onlyLowStockFavorites,
+    lowStockFavoriteKeys,
+    selectedStyle,
+    selectedRating,
+    onlyDepleted,
+    searchQuery,
+    activeBottles,
+  ]);
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
     selectedStyle !== 'all' ||
     selectedRating !== 'all' ||
-    onlyDepleted;
+    onlyDepleted ||
+    onlyLowStockFavorites;
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -486,226 +441,80 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         }
       />
 
-      {/* Compact Insights Shelf (Responsive vertical stack on mobile, 3-column grid on md+) */}
-      <InsightCardContainer>
-        {/* CARD 1: RECENT PALATE SHIFT */}
-        <InsightCard>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-rose-700" />
-              <span>Recent Palate Shift</span>
-            </span>
-            {palateShiftInsight && (
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: palateShiftInsight.styleMeta.dotColor }}
-              />
-            )}
-          </div>
-
-          {palateShiftInsight ? (
-            <div className="mt-2 space-y-1">
-              <div className="text-base font-extrabold text-slate-900 tracking-tight truncate">
-                {palateShiftInsight.style}
-              </div>
-              <div className="text-xs font-mono font-semibold text-slate-700 tabular-nums">
-                {palateShiftInsight.percentage}% of bottles {palateShiftInsight.windowLabel}{' '}
-                <span className="text-slate-400">
-                  ({palateShiftInsight.count}/{palateShiftInsight.totalInCohort})
+      {/* Compact Warm Editorial Inline Intelligence Strip */}
+      <div className="bg-[#FDFCFA] border border-[#E4E1D8] rounded-2xl px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#57534E]">
+          <span className="font-semibold text-[#1A1917] tabular-nums">
+            {consumedBottles.length} uncorked
+          </span>
+          {averageRating !== null && (
+            <>
+              <span aria-hidden="true" className="text-[#E4E1D8]">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <span>Avg rating</span>
+                <span className="font-semibold text-[#1A1917]">
+                  <span className="text-[#C48A2B]" aria-hidden="true">★</span>{' '}
+                  {averageRating.toFixed(1)}
                 </span>
-              </div>
-              <div className="text-xs font-medium text-emerald-800 flex items-center gap-1 pt-0.5 truncate">
-                <span className="font-mono font-bold">↑</span>
-                <span className="truncate">{palateShiftInsight.regionHighlight}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-2 space-y-1">
-              <div className="text-sm font-bold text-slate-400">No recent trend yet</div>
-              <p className="text-xs text-slate-400">
-                Uncork bottles to surface velocity shifts across styles and regions.
-              </p>
-            </div>
+              </span>
+            </>
           )}
-        </InsightCard>
+        </div>
 
-        {/* CARD 2: SLIPPED THROUGH THE CRACKS (REVISIT ENGINE) */}
-        <InsightCard
-          footer={
-            slippedThroughInsight ? (
+        {(topRevisitPick || lowStockFavorites.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {topRevisitPick && (
               <button
                 type="button"
-                onClick={() => onInspectActiveBottle(slippedThroughInsight.stock[0])}
-                className="w-full py-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                onClick={() => onInspectActiveBottle(topRevisitPick.stock[0])}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF3EC] hover:bg-[#E2ECE0] text-[#2F4A33] border border-[#C6D8C3] text-xs font-medium transition-colors cursor-pointer min-h-9"
               >
-                <Sparkles className="w-3.5 h-3.5 text-rose-300" />
-                <span>View Cellar Slot</span>
-              </button>
-            ) : undefined
-          }
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Slipped Through the Cracks</span>
-            </span>
-            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-              Revisit Ready
-            </span>
-          </div>
-
-          {slippedThroughInsight ? (
-            <div className="mt-2 space-y-1">
-              <h4 className="text-sm font-bold text-slate-900 leading-snug truncate">
-                {slippedThroughInsight.consumedBottle.producer}
-                {slippedThroughInsight.consumedBottle.wineName
-                  ? ` · ${slippedThroughInsight.consumedBottle.wineName}`
-                  : ''}{' '}
-                · <span className="font-mono">{slippedThroughInsight.consumedBottle.vintage}</span>
-              </h4>
-              <div className="text-xs font-mono text-slate-700 flex items-center gap-1.5 tabular-nums">
-                {slippedThroughInsight.rating ? (
-                  <span className="font-bold text-amber-700">
-                    Rated ★ {slippedThroughInsight.rating.toFixed(1)}
-                  </span>
-                ) : (
-                  <span>Previously enjoyed</span>
-                )}
-                <span aria-hidden="true">·</span>
-                <span>Uncorked {formatRelativeTimeAgo(slippedThroughInsight.rawDate)}</span>
-              </div>
-              <div className="text-xs font-semibold text-emerald-800 flex items-center gap-1 pt-0.5 truncate font-mono">
-                <MapPin className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
-                <span className="truncate">
-                  {slippedThroughInsight.stock.length}{' '}
-                  {slippedThroughInsight.isSiblingMatch
-                    ? `${slippedThroughInsight.stock[0].wineName || slippedThroughInsight.stock[0].producer} `
-                    : ''}
-                  {slippedThroughInsight.stock.length === 1 ? 'bottle' : 'bottles'} in{' '}
-                  {slippedThroughInsight.stock[0].slotId
-                    ? formatSlotLabel(slippedThroughInsight.stock[0].slotId, storageUnits)
-                    : 'Staging Shelf'}
-                  {slippedThroughInsight.stock[0].vintage !==
-                  slippedThroughInsight.consumedBottle.vintage
-                    ? ` (${slippedThroughInsight.stock[0].vintage})`
-                    : ''}
+                <span className="truncate max-w-[240px] sm:max-w-none">
+                  Worth revisiting:{' '}
+                  <strong className="font-semibold">
+                    {topRevisitPick.consumedBottle.vintage === 'NV'
+                      ? 'NV'
+                      : topRevisitPick.consumedBottle.vintage}{' '}
+                    {topRevisitPick.consumedBottle.producer}
+                  </strong>
+                  {revisitCandidates.length > 1 && (
+                    <span className="text-[#2F4A33]/80">
+                      {' '}
+                      (+{revisitCandidates.length - 1} more)
+                    </span>
+                  )}
                 </span>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-2 space-y-1">
-              <div className="text-sm font-bold text-slate-400">No unvisited matches in racks</div>
-              <p className="text-xs text-slate-400">
-                When a 4.0★+ bottle you drank still has stock resting in the cellar, it appears here.
-              </p>
-            </div>
-          )}
-        </InsightCard>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="font-semibold shrink-0">View slot</span>
+              </button>
+            )}
 
-        {/* CARD 3: DEPLETION / LOW STOCK */}
-        <InsightCard
-          footer={
-            depletionInsight ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href={buildBuyMoreSearchUrl(depletionInsight.consumedBottle)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-1.5 px-3 rounded-xl bg-amber-100/80 hover:bg-amber-200/80 text-amber-950 border border-amber-300/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <span>Find to Buy More</span>
-                  <ExternalLink className="w-3.5 h-3.5 text-amber-800" />
-                </a>
-                {depletionInsight.exactMatches.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onInspectActiveBottle(depletionInsight.exactMatches[0])}
-                    className="py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                    title="Inspect remaining bottle in cellar"
-                  >
-                    View Slot
-                  </button>
+            {lowStockFavorites.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={onlyLowStockFavorites}
+                onClick={() => setOnlyLowStockFavorites((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer min-h-9 ${
+                  onlyLowStockFavorites
+                    ? 'bg-[#7A5212] text-[#FDFCFA] border-[#7A5212] hover:bg-[#66440E]'
+                    : 'bg-[#FBF4E6] hover:bg-[#F5E8CE] text-[#7A5212] border-[#E6CE9E]'
+                }`}
+              >
+                <span>
+                  {lowStockFavorites.length}{' '}
+                  {lowStockFavorites.length === 1 ? 'favorite' : 'favorites'} running low
+                  {' '}(0–1 left)
+                </span>
+                {onlyLowStockFavorites && (
+                  <X className="w-3.5 h-3.5 shrink-0" aria-label="Clear low stock favorites filter" />
                 )}
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-              <span>Depletion / Low Stock</span>
-            </span>
-            {depletionInsight && (
-              <>
-                {depletionInsight.exactMatches.length === 0 ? (
-                  <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-mono font-bold">
-                    Depleted
-                  </span>
-                ) : depletionInsight.exactMatches.length === 1 ? (
-                  <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-mono font-bold">
-                    1 Left in Cellar
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-mono font-bold">
-                    Stocked ({depletionInsight.exactMatches.length})
-                  </span>
-                )}
-              </>
+              </button>
             )}
           </div>
-
-          {depletionInsight ? (
-            <div className="mt-2 space-y-1">
-              <h4 className="text-sm font-bold text-slate-900 leading-snug truncate">
-                {depletionInsight.consumedBottle.producer}
-                {depletionInsight.consumedBottle.wineName
-                  ? ` · ${depletionInsight.consumedBottle.wineName}`
-                  : ''}
-              </h4>
-              <div>
-                {depletionInsight.exactMatches.length === 0 ? (
-                  <>
-                    <p className="text-xs font-semibold text-rose-900">
-                      0 bottles of this cuvée remaining in cellar
-                    </p>
-                    {depletionInsight.siblingMatches.length > 0 && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        ({depletionInsight.siblingMatches.length} other{' '}
-                        {depletionInsight.consumedBottle.producer} bottles in stock)
-                      </p>
-                    )}
-                  </>
-                ) : depletionInsight.exactMatches.length === 1 ? (
-                  <p className="text-xs font-semibold text-amber-900">
-                    Only 1 bottle left in cellar
-                  </p>
-                ) : (
-                  <p className="text-xs font-semibold text-slate-700">
-                    {depletionInsight.exactMatches.length} bottles remaining in cellar
-                  </p>
-                )}
-              </div>
-              <div className="truncate pt-0.5">
-                <span className="text-xs text-slate-500">
-                  Most recently uncorked:{' '}
-                  <strong className="text-slate-800 font-semibold">
-                    {depletionInsight.consumedBottle.vintage}{' '}
-                    {depletionInsight.consumedBottle.wineName ||
-                      depletionInsight.consumedBottle.producer}
-                  </strong>
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-2 space-y-1">
-              <div className="text-sm font-bold text-slate-400">Stock levels healthy</div>
-              <p className="text-xs text-slate-400">
-                Alerts you when a favorite producer drops to its final bottle or runs out.
-              </p>
-            </div>
-          )}
-        </InsightCard>
-      </InsightCardContainer>
+        )}
+      </div>
 
       {/* Consumed Bottle List */}
       {visibleConsumed.length === 0 ? (

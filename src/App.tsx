@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { useCellarStore } from './services/cellarStore';
-import { Bottle, SlotId, WineStyle, WINE_STYLES, SOMMELIER_WINE_STYLE_ORDER, formatSlotLabel, normalizeWineStyle, isSlotInUnit, getUnitSlotPrefix, parseSlotCoordinates, getBottleMaturity, DrinkingWindowMaturityStatus } from './types/cellar';
+import { Bottle, SlotId, WineStyle, WINE_STYLES, SOMMELIER_WINE_STYLE_ORDER, formatSlotLabel, normalizeWineStyle, isSlotInUnit, getUnitSlotPrefix, parseSlotCoordinates, getBottleMaturity, getMatchingCellarStock, DrinkingWindowMaturityStatus } from './types/cellar';
 import { Header } from './components/Header';
 import { RackGrid } from './components/RackGrid';
 import { StagingShelf } from './components/StagingShelf';
@@ -1149,6 +1149,17 @@ export default function App() {
         isOpen={Boolean(consumingBottle)}
         onClose={() => setConsumingBottle(null)}
         onConfirmConsume={handleConfirmConsumption}
+        storageUnits={storageUnits}
+        remainingStockCount={
+          consumingBottle
+            ? Math.max(
+                0,
+                getMatchingCellarStock(consumingBottle, activeBottles).filter(
+                  (b) => b.id !== consumingBottle.id
+                ).length
+              )
+            : 0
+        }
       />
 
       {/* MODAL: Move Bottle Slot Reassignment */}
