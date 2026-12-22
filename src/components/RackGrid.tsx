@@ -27,6 +27,7 @@ interface RackGridProps {
   highlightWindow?: DrinkingWindowMaturityStatus | 'all';
   highlightVarietal?: string | 'all';
   searchQuery?: string;
+  highlightedBottleIds?: Set<string>;
   queuedSlotsMap?: Map<SlotId, { bottle: Omit<Bottle, 'id' | 'addedAt' | 'status'>; queueIndex: number }>;
   onSlotClick: (slotId: SlotId, existingBottle?: Bottle) => void;
   onEmptySlotTapToAdd?: (slotId: SlotId) => void;
@@ -41,6 +42,7 @@ export const RackGrid: React.FC<RackGridProps> = ({
   highlightWindow = 'all',
   highlightVarietal = 'all',
   searchQuery = '',
+  highlightedBottleIds,
   queuedSlotsMap,
   onSlotClick,
   onEmptySlotTapToAdd,
@@ -72,6 +74,11 @@ export const RackGrid: React.FC<RackGridProps> = ({
     highlightWindow !== 'all' ||
     highlightVarietal !== 'all' ||
     searchQuery.trim() !== '';
+  const hasHighlightedBottles = Boolean(
+    highlightedBottleIds &&
+      highlightedBottleIds.size > 0 &&
+      bottles.some((b) => highlightedBottleIds.has(b.id))
+  );
 
   // Active inspected slot in Minimap mode (defaults to selectedSlotId or first occupied bottle)
   const effectiveInspectedSlotId = useMemo(() => {
@@ -339,6 +346,10 @@ export const RackGrid: React.FC<RackGridProps> = ({
                       const isPeak = maturity?.status === 'peak';
 
                       // MINIMAP TILE RENDERER (Option A+B)
+                      const isBottleHighlighted = Boolean(
+                        bottle && highlightedBottleIds?.has(bottle.id)
+                      );
+
                       if (isMinimap) {
                         const dimmed = hasActiveFilter && (!bottle || !matchesFilter);
                         if (bottle) {
@@ -349,14 +360,24 @@ export const RackGrid: React.FC<RackGridProps> = ({
                               onClick={() => setInspectedSlotId(slotId)}
                               title={`${bottle.vintage} ${bottle.producer} (${slotId})`}
                               className={`h-[30px] w-full rounded-md border flex items-center justify-center relative transition-all cursor-pointer ${
-                                styleMeta
-                                  ? `${styleMeta.badgeBg} ${styleMeta.accentBorder}`
-                                  : 'bg-rose-50 border-rose-200'
-                              } ${
-                                isSelected
-                                  ? 'ring-2 ring-slate-900 ring-offset-1 z-10 scale-[1.04]'
-                                  : ''
-                              } ${dimmed ? 'opacity-20 grayscale' : 'opacity-100'}`}
+                                isBottleHighlighted
+                                  ? 'border-[#6B1D2A] bg-[#F7ECEE] ring-2 ring-[#6B1D2A]/30 opacity-100 z-10'
+                                  : `${
+                                      styleMeta
+                                        ? `${styleMeta.badgeBg} ${styleMeta.accentBorder}`
+                                        : 'bg-rose-50 border-rose-200'
+                                    } ${
+                                      isSelected
+                                        ? 'ring-2 ring-slate-900 ring-offset-1 z-10 scale-[1.04]'
+                                        : ''
+                                    } ${
+                                      hasHighlightedBottles
+                                        ? 'opacity-30'
+                                        : dimmed
+                                        ? 'opacity-20 grayscale'
+                                        : 'opacity-100'
+                                    }`
+                              }`}
                             >
                               <span
                                 className="w-2 h-2 rounded-full"
@@ -400,10 +421,16 @@ export const RackGrid: React.FC<RackGridProps> = ({
                             onClick={() => onSlotClick(slotId, bottle)}
                             title={fullTitle}
                             className={`flex flex-col justify-between p-1.5 rounded-xl border text-left transition-all duration-150 h-[74px] sm:h-[76px] w-full overflow-hidden relative group cursor-pointer ${
-                              isPeak ? 'border-l-[3px] border-l-emerald-500' : ''
+                              isPeak && !isBottleHighlighted ? 'border-l-[3px] border-l-emerald-500' : ''
                             } ${
-                              isSelected
+                              isBottleHighlighted
+                                ? 'border-[#6B1D2A] bg-[#F7ECEE] ring-2 ring-[#6B1D2A]/30 opacity-100 z-10'
+                                : isSelected
                                 ? 'ring-2 ring-slate-900 bg-white border-slate-900 shadow-md z-10'
+                                : hasHighlightedBottles
+                                ? `${
+                                    isEvenRow ? 'bg-slate-50/50' : 'bg-white'
+                                  } border-slate-200 opacity-30 hover:opacity-100`
                                 : matchesFilter
                                 ? `${
                                     isEvenRow ? 'bg-slate-50/50' : 'bg-white'

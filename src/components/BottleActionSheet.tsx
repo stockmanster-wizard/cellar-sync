@@ -62,6 +62,7 @@ interface BottleActionSheetProps {
   onMoveSlot: (bottle: Bottle) => void;
   onEdit: (bottle: Bottle) => void;
   onDelete: (bottleId: string) => void;
+  onPairBottle?: (bottle: Bottle) => void;
   onUpdatePhoto?: (bottleId: string, newImageUrl: string) => void;
   onRemovePhoto?: (bottleId: string) => void;
 }
@@ -80,6 +81,7 @@ export const BottleActionSheet: React.FC<BottleActionSheetProps> = ({
   onMoveSlot,
   onEdit,
   onDelete,
+  onPairBottle,
   onUpdatePhoto,
   onRemovePhoto,
 }) => {
@@ -626,6 +628,18 @@ export const BottleActionSheet: React.FC<BottleActionSheetProps> = ({
 
               {/* Row 2: Management Tasks Side-by-Side */}
               <div className="flex items-center justify-between gap-2">
+                {!isConsumed && onPairBottle && (
+                  <SecondaryActionButton
+                    onClick={() => {
+                      onClose();
+                      onPairBottle(bottle);
+                    }}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-[#6B1D2A]" />
+                    <span>Pair this</span>
+                  </SecondaryActionButton>
+                )}
+
                 {!isConsumed && (
                   <SecondaryActionButton
                     onClick={() => {

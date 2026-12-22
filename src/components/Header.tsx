@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef } from 'react';
-import { Plus, Wine, Download, Upload, Sparkles, Trash2, CheckCircle2, SlidersHorizontal, Layers, LogOut, User as UserIcon, Copy, Check } from 'lucide-react';
+import { Plus, Wine, Download, Upload, Sparkles, Trash2, CheckCircle2, SlidersHorizontal, Layers, LogOut, User as UserIcon, Copy, Check, BookOpen } from 'lucide-react';
 import { AuthUser } from '../types/auth';
 
 interface HeaderProps {
@@ -16,6 +16,7 @@ interface HeaderProps {
   onExportBackup: () => void;
   onImportBackup: (jsonStr: string) => void;
   onOpenStorageManager?: () => void;
+  onOpenSommelier?: () => void;
   currentUser?: AuthUser | null;
   onLogOut?: () => void;
   activeCount: number;
@@ -32,6 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
   onExportBackup,
   onImportBackup,
   onOpenStorageManager,
+  onOpenSommelier,
   currentUser,
   onLogOut,
   activeCount,
@@ -107,8 +109,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 font-sans truncate">
                 CellarSync
               </span>
-              <span className="text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md" title="Live Build Version & Clean Add Flow">
-                v1.2.10-clean-add-flow
+              <span className="text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md" title="Live Build Version & Cellar Sommelier">
+                v1.3.0-cellar-sommelier
               </span>
             </div>
             <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 whitespace-nowrap leading-none">
@@ -167,6 +169,21 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Primary Action, Cellar Tools & Compact Profile Avatar */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onOpenSommelier && (
+            <button
+              type="button"
+              onClick={onOpenSommelier}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1A1917] bg-[#FDFCFA] hover:bg-[#F5F4F0] border border-[#E4E1D8] rounded-xl transition-colors whitespace-nowrap shrink-0 min-h-[38px] cursor-pointer"
+              title="Open Cellar Pull Sheet (⌘K)"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#6B1D2A] shrink-0" />
+              <span>Ask your cellar…</span>
+              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#57534E] bg-[#F5F4F0] border border-[#E4E1D8] rounded">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+
           <button
             onClick={onOpenAddBottle}
             className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg sm:rounded-xl transition-all shadow-xs active:scale-95 whitespace-nowrap shrink-0 min-h-[34px] sm:min-h-[38px] cursor-pointer"

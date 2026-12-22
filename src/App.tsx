@@ -13,6 +13,7 @@ import { BottleActionSheet } from './components/BottleActionSheet';
 import { InventoryView } from './components/InventoryView';
 import { HistoryView } from './components/HistoryView';
 import { SplashScreen } from './components/SplashScreen';
+import { SommelierDrawer } from './components/SommelierDrawer';
 
 const LogConsumptionModal = lazy(() => import('./components/LogConsumptionModal').then((m) => ({ default: m.LogConsumptionModal })));
 const AddBottleModal = lazy(() => import('./components/AddBottleModal').then((m) => ({ default: m.AddBottleModal })));
@@ -37,6 +38,7 @@ import {
   ListFilter, 
   History, 
   CheckCheck,
+  MessageSquareText,
   ChevronRight,
   Info,
   SlidersHorizontal,
@@ -117,6 +119,62 @@ export default function App() {
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
   const [editingStorageUnitId, setEditingStorageUnitId] = useState<string | null>(null);
+
+  // Built-in Cellar Sommelier ("Cellar Pull Sheet") state
+  const [isSommelierOpen, setIsSommelierOpen] = useState(false);
+  const [sommelierInitialQuery, setSommelierInitialQuery] = useState('');
+  const [sommelierFocusBottleId, setSommelierFocusBottleId] = useState<string | null>(null);
+  const [sommelierRequestNonce, setSommelierRequestNonce] = useState(0);
+  const [highlightedBottleIds, setHighlightedBottleIds] = useState<Set<string>>(() => new Set());
+
+  const handleOpenSommelier = () => {
+    setSommelierInitialQuery('');
+    setSommelierFocusBottleId(null);
+    setIsSommelierOpen(true);
+  };
+
+  const handleCloseSommelier = () => {
+    setIsSommelierOpen(false);
+    setHighlightedBottleIds(new Set());
+  };
+
+  // Cmd+K / Ctrl+K shortcut to toggle Cellar Pull Sheet
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (isSommelierOpen) {
+          handleCloseSommelier();
+        } else {
+          handleOpenSommelier();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSommelierOpen]);
+
+  const handlePairBottle = (bottle: Bottle) => {
+    const vintageStr = bottle.vintage === 'NV' ? 'NV' : String(bottle.vintage);
+    const label = `${vintageStr} ${bottle.producer}${bottle.wineName ? ` ${bottle.wineName}` : ''}`;
+    setSommelierInitialQuery(`Best food pairings and serving advice for my ${label}`);
+    setSommelierFocusBottleId(bottle.id);
+    setSommelierRequestNonce((n) => n + 1);
+    setIsSommelierOpen(true);
+  };
+
+  const handleLocateBottleFromSommelier = (bottle: Bottle) => {
+    setCurrentTab('map');
+    if (bottle.slotId) {
+      const matchUnit = activeRacks.find((r) => isSlotInUnit(bottle.slotId, r));
+      if (matchUnit && selectedRackId !== 'all' && selectedRackId !== matchUnit.id) {
+        setSelectedRackId(matchUnit.id);
+      } else if (bottle.slotId.startsWith('S-') && selectedRackId !== 'all' && selectedRackId !== 'staging') {
+        setSelectedRackId('staging');
+      }
+    }
+    setHighlightedBottleIds(new Set([bottle.id]));
+  };
 
   // Toast notification state (with optional interactive Undo action)
   const [toastState, setToastState] = useState<{
@@ -672,6 +730,7 @@ export default function App() {
           setEditingStorageUnitId(null);
           setIsStorageModalOpen(true);
         }}
+        onOpenSommelier={handleOpenSommelier}
         currentUser={currentUser}
         onLogOut={handleLogOut}
         activeCount={activeBottles.length - stagingBottles.length}
@@ -863,6 +922,7 @@ export default function App() {
                     highlightWindow={selectedWindow}
                     highlightVarietal={selectedVarietal}
                     searchQuery={searchQuery}
+                    highlightedBottleIds={highlightedBottleIds}
                     queuedSlotsMap={queuedSlotsMap}
                     onSlotClick={handleSlotClick}
                     onEmptySlotTapToAdd={handleEmptySlotAdd}
@@ -888,6 +948,7 @@ export default function App() {
                     highlightWindow={selectedWindow}
                     highlightVarietal={selectedVarietal}
                     searchQuery={searchQuery}
+                    highlightedBottleIds={highlightedBottleIds}
                     queuedSlotsMap={queuedSlotsMap}
                     onSlotClick={handleSlotClick}
                     onEmptySlotTapToAdd={handleEmptySlotAdd}
@@ -984,13 +1045,19 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => setIsAuditModalOpen(true)}
+            onClick={() => {
+              if (isSommelierOpen) {
+                handleCloseSommelier();
+              } else {
+                handleOpenSommelier();
+              }
+            }}
             className={`flex flex-col items-center justify-center h-full gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-              currentTab === 'audit' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600'
+              isSommelierOpen ? 'text-[#6B1D2A] font-bold' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <CheckCheck className="w-4 h-4 shrink-0" />
-            <span className="text-[10px] leading-tight tracking-tight">Audit</span>
+            <MessageSquareText className="w-4 h-4 shrink-0" />
+            <span className="text-[10px] leading-tight tracking-tight">Ask</span>
           </button>
         </div>
       </nav>
@@ -1070,6 +1137,7 @@ export default function App() {
             handleDeleteBottle(id);
             setInspectingBottle(null);
           }}
+          onPairBottle={handlePairBottle}
           onUpdatePhoto={handleUpdateBottlePhoto}
           onRemovePhoto={handleRemoveBottlePhoto}
         />
@@ -1152,6 +1220,20 @@ export default function App() {
         initialEditingUnitId={editingStorageUnitId}
       />
       </Suspense>
+
+      {/* DRAWER: Built-In Cellar Sommelier ("Cellar Pull Sheet") */}
+      <SommelierDrawer
+        isOpen={isSommelierOpen}
+        onClose={handleCloseSommelier}
+        bottles={activeBottles}
+        storageUnits={storageUnits}
+        initialQuery={sommelierInitialQuery}
+        focusBottleId={sommelierFocusBottleId}
+        requestNonce={sommelierRequestNonce}
+        onLocateBottle={handleLocateBottleFromSommelier}
+        onOpenBottle={(bottle) => setInspectingBottle(bottle)}
+        onHighlightedIdsChange={setHighlightedBottleIds}
+      />
     </div>
   );
 }

@@ -138,7 +138,10 @@ async function startServer() {
   app.set('trust proxy', 1);
 
   // Apply rate limiter BEFORE heavy body parsing on AI/proxy endpoints
-  app.use(['/api/parse-label', '/api/search-label-candidates', '/api/proxy-label-image'], rateLimiter);
+  app.use(
+    ['/api/parse-label', '/api/ask-cellar', '/api/search-label-candidates', '/api/proxy-label-image'],
+    rateLimiter
+  );
 
   // Allow parsing base64 image uploads up to 20MB
   app.use(express.json({ limit: '20mb' }));
@@ -221,6 +224,166 @@ async function startServer() {
       return res.json({ success: true, data: parsedData });
     } catch (err: any) {
       console.error('Error parsing wine label with Gemini:', err);
+      return res.status(500).json({
+        error: formatGeminiErrorMessage(err),
+      });
+    }
+  });
+
+  // POST /api/ask-cellar
+  app.post('/api/ask-cellar', async (req, res) => {
+    try {
+      const { query, bottles, focusBottleId } = req.body ?? {};
+
+      if (typeof query !== 'string' || !query.trim()) {
+        return res.status(400).json({ error: 'A cellar question is required.' });
+      }
+      const trimmedQuery = query.trim();
+      if (trimmedQuery.length > 500) {
+        return res.status(400).json({ error: 'Question must be 500 characters or fewer.' });
+      }
+      if (!Array.isArray(bottles)) {
+        return res.status(400).json({ error: 'bottles array is required.' });
+      }
+      if (bottles.length > 500) {
+        return res.status(400).json({ error: 'A maximum of 500 bottles can be queried at once.' });
+      }
+
+      if (bottles.length === 0) {
+        return res.json({
+          lead: 'Your cellar is empty right now. Add bottles to your racks or staging shelf to build a pull sheet.',
+          picks: [],
+          refinements: [],
+        });
+      }
+
+      const validBottleIds = new Set<string>();
+      const compactBottles = bottles
+        .filter((b: any) => b && typeof b.id === 'string' && b.id.trim().length > 0)
+        .map((b: any) => {
+          const id = b.id.trim();
+          validBottleIds.add(id);
+          return {
+            id,
+            producer: typeof b.producer === 'string' ? b.producer.slice(0, 120) : '',
+            wineName: typeof b.wineName === 'string' ? b.wineName.slice(0, 120) : '',
+            vintage: String(b.vintage ?? 'NV').trim().slice(0, 16),
+            varietal: typeof b.varietal === 'string' ? b.varietal.slice(0, 80) : '',
+            style: typeof b.style === 'string' ? b.style.slice(0, 80) : '',
+            region: typeof b.region === 'string' ? b.region.slice(0, 100) : '',
+            drinkingWindow: typeof b.drinkingWindow === 'string' ? b.drinkingWindow.slice(0, 40) : '',
+            slotLabel: typeof b.slotLabel === 'string' ? b.slotLabel.slice(0, 60) : '',
+            notes: typeof b.notes === 'string' ? b.notes.slice(0, 220) : '',
+          };
+        });
+
+      if (compactBottles.length === 0) {
+        return res.json({
+          lead: 'No active bottles with valid IDs were found in your cellar.',
+          picks: [],
+          refinements: [],
+        });
+      }
+
+      const currentYear = new Date().getFullYear();
+      const focusNote =
+        typeof focusBottleId === 'string' && validBottleIds.has(focusBottleId)
+          ? `\nFocus bottle ID: ${focusBottleId}. Center your pairing or serving guidance on this bottle and include it in picks (plus up to 2 complementary cellar bottles if helpful).`
+          : '';
+
+      const systemInstruction = [
+        `You are a practical head sommelier preparing a concise Cellar Pull Sheet for a private collector in ${currentYear}.`,
+        'Use plain, grounded cellar language. Never use AI filler or pleasantries like "Great question!", "Sure!", or "I\'d be happy to help".',
+        'Recommend ONLY bottles present in the provided inventory JSON using their exact "id" string as "bottleId". Never invent or suggest wines not in the list.',
+        'Return 1 to 4 picks (fewer if fewer genuinely fit). For each pick, provide a crisp 1-line "reason" covering pairing fit, structure, or drinking-window readiness.',
+        'Keep "lead" to 1-2 tight sentences of direct sommelier guidance.',
+        'Provide 2 to 3 short follow-up "refinements" (2-5 words each, e.g., "No decanting needed", "Something lighter", "Open peaking bottles first").',
+      ].join(' ');
+
+      const userPrompt = `Collector request: "${trimmedQuery}"${focusNote}\n\nCellar inventory (${compactBottles.length} bottles):\n${JSON.stringify(compactBottles)}`;
+
+      const ai = getGeminiClient();
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }],
+          },
+        ],
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              lead: { type: Type.STRING },
+              picks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    bottleId: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                  },
+                  required: ['bottleId', 'reason'],
+                },
+              },
+              refinements: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['lead', 'picks', 'refinements'],
+          },
+          temperature: 0.3,
+          maxOutputTokens: 1000,
+        },
+      });
+
+      const outputText = response?.text;
+      if (!outputText) {
+        throw new Error('Gemini returned an empty response.');
+      }
+
+      const parsed = JSON.parse(outputText);
+      const seenIds = new Set<string>();
+      const groundedPicks = (Array.isArray(parsed?.picks) ? parsed.picks : [])
+        .filter((pick: any) => {
+          if (!pick || typeof pick.bottleId !== 'string' || !validBottleIds.has(pick.bottleId)) {
+            return false;
+          }
+          if (seenIds.has(pick.bottleId)) {
+            return false;
+          }
+          seenIds.add(pick.bottleId);
+          return true;
+        })
+        .slice(0, 4)
+        .map((pick: any) => ({
+          bottleId: pick.bottleId,
+          reason: typeof pick.reason === 'string' ? pick.reason.trim() : '',
+        }));
+
+      const refinements = (Array.isArray(parsed?.refinements) ? parsed.refinements : [])
+        .filter((r: any) => typeof r === 'string' && r.trim().length > 0)
+        .map((r: string) => r.trim())
+        .slice(0, 3);
+
+      const lead =
+        typeof parsed?.lead === 'string' && parsed.lead.trim()
+          ? parsed.lead.trim()
+          : groundedPicks.length > 0
+          ? 'Recommended pulls from your cellar.'
+          : 'No bottles in your current cellar match that request closely.';
+
+      return res.json({
+        lead,
+        picks: groundedPicks,
+        refinements,
+      });
+    } catch (err: any) {
+      console.error('Error in /api/ask-cellar:', err);
       return res.status(500).json({
         error: formatGeminiErrorMessage(err),
       });
