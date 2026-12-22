@@ -9,7 +9,7 @@ import { getCuratedSeedBottles } from '../data/sampleBottles';
 import { authService, AUTH_CHANGE_EVENT } from './authService';
 import { AuthUser } from '../types/auth';
 import { db, auth } from './firebase';
-import { doc, setDoc, deleteDoc, getDocs, getDocsFromServer, collection, query, where } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc, getDocs, getDocsFromServer, onSnapshot, collection, query, where } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { setImageBlob, saveImageBlob, getImageBlob, deleteImageBlob, batchGetImages, getSyncCachedImage } from './imageCacheStore';
 
@@ -83,6 +83,178 @@ const pendingUnitSyncs = new Map<string, StorageUnit>();
 // Track active tenant & cold-boot hydration gate state
 let activeUser: AuthUser | null = authService.getCurrentUser();
 let isHydratingState = true;
+
+// Real-time Firestore listener handles
+let unsubscribeBottlesSnap: (() => void) | null = null;
+let unsubscribeUnitsSnap: (() => void) | null = null;
+let activeRealtimeUid: string | null = null;
+
+function stopRealtimeListeners() {
+  if (unsubscribeBottlesSnap) {
+    try {
+      unsubscribeBottlesSnap();
+    } catch {
+      // Ignore unsubscribe teardown errors
+    }
+    unsubscribeBottlesSnap = null;
+  }
+  if (unsubscribeUnitsSnap) {
+    try {
+      unsubscribeUnitsSnap();
+    } catch {
+      // Ignore unsubscribe teardown errors
+    }
+    unsubscribeUnitsSnap = null;
+  }
+  activeRealtimeUid = null;
+}
+
+function startRealtimeListeners(userId: string) {
+  if (!userId || activeUser?.uid !== userId || auth.currentUser?.uid !== userId) {
+    return;
+  }
+  if (activeRealtimeUid === userId && unsubscribeBottlesSnap && unsubscribeUnitsSnap) {
+    return;
+  }
+
+  stopRealtimeListeners();
+  activeRealtimeUid = userId;
+
+  const bottlesPath = `users/${userId}/bottles`;
+  const unitsPath = `users/${userId}/storageUnits`;
+
+  const bottlesQuery = query(collection(db, 'users', userId, 'bottles'), where('user_id', '==', userId));
+  unsubscribeBottlesSnap = onSnapshot(
+    bottlesQuery,
+    (snap) => {
+      if (activeUser?.uid !== userId) return;
+      const changes = snap.docChanges();
+      if (snap.metadata.fromCache && changes.length === 0) return;
+
+      const tombstones = loadTombstones();
+      const nextAll = [...loadRawBottles()];
+      let changed = false;
+      let allowShrink = false;
+
+      for (const change of changes) {
+        const docId = change.doc.id;
+        if (change.type === 'added' || change.type === 'modified') {
+          const rawData = change.doc.data() as Bottle;
+          const { bottle: incoming } = normalizeBottleRecord({
+            ...rawData,
+            id: rawData.id || docId,
+          });
+          if (tombstones.has(incoming.id)) continue;
+
+          const existingIdx = nextAll.findIndex((b) => b.id === incoming.id);
+          if (existingIdx === -1) {
+            const effectiveImage = incoming.imageUrl || getSyncCachedImage(incoming.id);
+            const merged = attachUpdatedAt(
+              {
+                ...incoming,
+                ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
+                ...(incoming.visualMode || effectiveImage
+                  ? { visualMode: incoming.visualMode || 'photo' }
+                  : {}),
+              },
+              incoming.updatedAt
+            );
+            nextAll.unshift(merged);
+            changed = true;
+          } else {
+            const existing = nextAll[existingIdx];
+            const localTs = Date.parse(existing.updatedAt || existing.addedAt || '1970-01-01');
+            const incomingTs = Date.parse(incoming.updatedAt || incoming.addedAt || '1970-01-01');
+            if (incomingTs >= localTs) {
+              const effectiveImage =
+                incoming.imageUrl || existing.imageUrl || getSyncCachedImage(incoming.id);
+              const merged = attachUpdatedAt(
+                {
+                  ...incoming,
+                  ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
+                  ...(incoming.visualMode || effectiveImage
+                    ? { visualMode: incoming.visualMode || 'photo' }
+                    : {}),
+                },
+                incoming.updatedAt || existing.updatedAt
+              );
+              if (JSON.stringify(existing) !== JSON.stringify(merged)) {
+                nextAll[existingIdx] = merged;
+                changed = true;
+              }
+            }
+          }
+        } else if (change.type === 'removed') {
+          if (!snap.metadata.fromCache && !pendingBottleSyncs.has(docId)) {
+            const existingIdx = nextAll.findIndex((b) => b.id === docId && b.user_id === userId);
+            if (existingIdx !== -1) {
+              nextAll.splice(existingIdx, 1);
+              changed = true;
+              allowShrink = true;
+            }
+          }
+        }
+      }
+
+      if (changed) {
+        if (allowShrink) {
+          const remainingUserCount = nextAll.filter(
+            (b) => b.user_id === userId && !tombstones.has(b.id)
+          ).length;
+          updateHighWaterMark(userId, remainingUserCount, true);
+        }
+        saveRawBottles(nextAll, allowShrink ? { allowShrinkForUser: userId } : undefined);
+      }
+    },
+    (err) => {
+      handleFirestoreError(err, OperationType.LIST, bottlesPath);
+    }
+  );
+
+  const unitsQuery = query(collection(db, 'users', userId, 'storageUnits'), where('user_id', '==', userId));
+  unsubscribeUnitsSnap = onSnapshot(
+    unitsQuery,
+    (snap) => {
+      if (activeUser?.uid !== userId) return;
+      const changes = snap.docChanges();
+      if (snap.metadata.fromCache && changes.length === 0) return;
+
+      const nextAll = [...loadRawUnits()];
+      let changed = false;
+
+      for (const change of changes) {
+        const docId = change.doc.id;
+        if (change.type === 'added' || change.type === 'modified') {
+          const rawUnit = change.doc.data() as StorageUnit;
+          const incoming: StorageUnit = { ...rawUnit, id: rawUnit.id || docId };
+          const existingIdx = nextAll.findIndex((u) => u.id === incoming.id);
+          if (existingIdx === -1) {
+            nextAll.push(incoming);
+            changed = true;
+          } else if (JSON.stringify(nextAll[existingIdx]) !== JSON.stringify(incoming)) {
+            nextAll[existingIdx] = incoming;
+            changed = true;
+          }
+        } else if (change.type === 'removed') {
+          if (!snap.metadata.fromCache && !pendingUnitSyncs.has(docId)) {
+            const existingIdx = nextAll.findIndex((u) => u.id === docId && u.user_id === userId);
+            if (existingIdx !== -1) {
+              nextAll.splice(existingIdx, 1);
+              changed = true;
+            }
+          }
+        }
+      }
+
+      if (changed) {
+        saveRawUnits(nextAll);
+      }
+    },
+    (err) => {
+      handleFirestoreError(err, OperationType.LIST, unitsPath);
+    }
+  );
+}
 
 function setHydratingState(next: boolean) {
   if (isHydratingState === next) return;
@@ -665,30 +837,15 @@ async function loadTenantFromFirestore(userId: string) {
   const bottlesPath = `users/${userId}/bottles`;
   const unitsPath = `users/${userId}/storageUnits`;
   const tombstones = loadTombstones();
-  const hwm = getHighWaterMark(userId);
 
   try {
     const bottlesQuery = query(collection(db, 'users', userId, 'bottles'), where('user_id', '==', userId));
-    let bottlesSnap = await getDocs(bottlesQuery);
-
-    const allRawBefore = loadRawBottles();
-    const localBottlesBefore = allRawBefore.filter((b) => b.user_id === userId && !tombstones.has(b.id));
-    const expectedMinCount = Math.max(hwm, localBottlesBefore.length);
-
-    // High-Water Mark Server Fetch Guard: if persistent local cache only has a partial subset (e.g., 1 bottle),
-    // fetch directly from the server so a partial cache snapshot never masquerades as the full collection.
-    if (
-      (bottlesSnap.metadata?.fromCache && bottlesSnap.size < expectedMinCount) ||
-      (bottlesSnap.size <= 1 && expectedMinCount > 1)
-    ) {
-      try {
-        const serverSnap = await getDocsFromServer(bottlesQuery);
-        if (serverSnap.size >= bottlesSnap.size) {
-          bottlesSnap = serverSnap;
-        }
-      } catch {
-        // Offline or unreachable; union merge below will still preserve all localBottles
-      }
+    let bottlesSnap;
+    try {
+      bottlesSnap = await getDocsFromServer(bottlesQuery);
+    } catch {
+      // Offline or unreachable; fall back to local Firestore cache
+      bottlesSnap = await getDocs(bottlesQuery);
     }
 
     const cloudBottles: Bottle[] = [];
@@ -811,7 +968,13 @@ async function loadTenantFromFirestore(userId: string) {
 
   try {
     const unitsQuery = query(collection(db, 'users', userId, 'storageUnits'), where('user_id', '==', userId));
-    const unitsSnap = await getDocs(unitsQuery);
+    let unitsSnap;
+    try {
+      unitsSnap = await getDocsFromServer(unitsQuery);
+    } catch {
+      // Offline or unreachable; fall back to local Firestore cache
+      unitsSnap = await getDocs(unitsQuery);
+    }
     if (!unitsSnap.empty) {
       const cloudUnits: StorageUnit[] = [];
       const cloudUnitIds = new Set<string>();
@@ -841,12 +1004,19 @@ async function loadTenantFromFirestore(userId: string) {
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, unitsPath);
   }
+
+  if (activeUser?.uid === userId && auth.currentUser?.uid === userId) {
+    startRealtimeListeners(userId);
+  }
 }
 
 /**
  * Executes multi-tenant isolation and legacy data claim logic
  */
 export function syncTenantData(user: AuthUser | null) {
+  if (!user || (activeRealtimeUid && activeRealtimeUid !== user.uid)) {
+    stopRealtimeListeners();
+  }
   activeUser = user;
   if (!user) {
     loadRawBottles();
@@ -1019,6 +1189,7 @@ export function syncTenantData(user: AuthUser | null) {
 export const CellarStore = {
   /** Reset in-memory caches (used by automated self-test suite) */
   resetMemoryCache() {
+    stopRealtimeListeners();
     cachedAllBottles = null;
     cachedAllUnits = null;
     cachedTombstones = null;
@@ -1738,16 +1909,45 @@ if (activeUser) {
   setHydratingState(false);
 }
 
-// Listen to auth changes & Firebase Auth hydration
+// Listen to auth changes, Firebase Auth hydration & wake/reconnect re-sync
 if (typeof window !== 'undefined') {
   window.addEventListener(AUTH_CHANGE_EVENT, (e: any) => {
     syncTenantData(e.detail || null);
   });
 
   onAuthStateChanged(auth, (firebaseUser) => {
-    if (firebaseUser && activeUser && firebaseUser.uid === activeUser.uid) {
+    if (!firebaseUser) {
+      stopRealtimeListeners();
+      return;
+    }
+    if (activeUser && firebaseUser.uid === activeUser.uid) {
       loadTenantFromFirestore(firebaseUser.uid);
     }
+  });
+
+  let lastVisibilitySyncAt = 0;
+  const VISIBILITY_SYNC_THROTTLE_MS = 30_000;
+
+  const triggerReconnectResync = async () => {
+    const uid = activeUser?.uid;
+    if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) return;
+    await flushPendingFirestoreSyncs(uid);
+    await loadTenantFromFirestore(uid);
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastVisibilitySyncAt < VISIBILITY_SYNC_THROTTLE_MS) return;
+      lastVisibilitySyncAt = now;
+      triggerReconnectResync().catch(() => {});
+    });
+  }
+
+  window.addEventListener('online', () => {
+    lastVisibilitySyncAt = Date.now();
+    triggerReconnectResync().catch(() => {});
   });
 }
 

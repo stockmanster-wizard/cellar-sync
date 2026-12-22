@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.1-whats-new';
-export const APP_VERSION_SHORT = 'v1.4.1';
+export const APP_VERSION = 'v1.4.2-live-cloud-sync';
+export const APP_VERSION_SHORT = 'v1.4.2';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.2',
+    fullVersion: 'v1.4.2-live-cloud-sync',
+    title: 'Live Cross-Device Sync',
+    summary: 'Your cellar now stays effortlessly up to date across every phone, tablet, and computer.',
+    highlights: [
+      'Your phone and laptop now stay in sync automatically in real time as you add, move, uncork, or delete bottles.',
+      'Always fetches your latest cellar directly from the cloud on load so stale offline caches never hide newer bottles.',
+    ],
+  },
   {
     version: 'v1.4.1',
     fullVersion: 'v1.4.1-whats-new',
