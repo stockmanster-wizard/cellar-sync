@@ -289,35 +289,58 @@ async function startServer() {
       }
 
       const currentYear = new Date().getFullYear();
-      const focusNote =
-        typeof focusBottleId === 'string' && validBottleIds.has(focusBottleId)
-          ? `\nFocus bottle ID: ${focusBottleId}. Center your pairing or serving guidance on this bottle and include it in picks (plus up to 2 complementary cellar bottles if helpful).`
-          : '';
+      const isFocusedPairing =
+        typeof focusBottleId === 'string' && validBottleIds.has(focusBottleId);
+      const focusBottle = isFocusedPairing
+        ? compactBottles.find((b) => b.id === focusBottleId)
+        : null;
 
-      const systemInstruction = [
-        `You are a practical head sommelier preparing a concise Cellar Pull Sheet for a private collector in ${currentYear}.`,
-        'Use plain, grounded cellar language. Never use AI filler or pleasantries like "Great question!", "Sure!", or "I\'d be happy to help".',
-        'Recommend ONLY bottles present in the provided inventory JSON using their exact "id" string as "bottleId". Never invent or suggest wines not in the list.',
-        'Return 1 to 4 picks (fewer if fewer genuinely fit). For each pick, provide a crisp 1-line "reason" covering pairing fit, structure, or drinking-window readiness.',
-        'Keep "lead" to 1-2 tight sentences of direct sommelier guidance.',
-        'Provide 2 to 3 short follow-up "refinements" (2-5 words each, e.g., "No decanting needed", "Something lighter", "Open peaking bottles first").',
-      ].join(' ');
+      const systemInstruction = isFocusedPairing
+        ? [
+            `You are a practical head sommelier giving focused food pairing and serving advice for ONE specific bottle in a private collector's cellar in ${currentYear}.`,
+            'Use plain, grounded culinary and cellar language. Never use AI filler or pleasantries like "Great question!", "Sure!", or "I\'d be happy to help".',
+            'Do NOT recommend other wines or return any bottle picks — focus exclusively on pairing food with and serving THIS specific bottle.',
+            'Keep "lead" to 1-2 tight sentences covering the wine\'s profile and practical serving advice (serving temperature, decanting time if helpful, or readiness).',
+            'Return 3 to 4 concrete food pairing ideas in "pairings". Each item needs a specific "dish" (e.g., "Herb-crusted rack of lamb", "Aged Comté & fig crostini") and a crisp 1-line "reason" explaining why it matches this bottle\'s structure, acidity, or flavor.',
+            'Provide 2 to 3 short food-pairing follow-up "refinements" (2-5 words each, e.g., "Weeknight dinner ideas", "Cheese & charcuterie", "Vegetarian pairings").',
+          ].join(' ')
+        : [
+            `You are a practical head sommelier preparing a concise Cellar Pull Sheet for a private collector in ${currentYear}.`,
+            'Use plain, grounded cellar language. Never use AI filler or pleasantries like "Great question!", "Sure!", or "I\'d be happy to help".',
+            'Recommend ONLY bottles present in the provided inventory JSON using their exact "id" string as "bottleId". Never invent or suggest wines not in the list.',
+            'Return 1 to 4 picks (fewer if fewer genuinely fit). For each pick, provide a crisp 1-line "reason" covering pairing fit, structure, or drinking-window readiness.',
+            'Keep "lead" to 1-2 tight sentences of direct sommelier guidance.',
+            'Provide 2 to 3 short follow-up "refinements" (2-5 words each, e.g., "No decanting needed", "Something lighter", "Open peaking bottles first").',
+          ].join(' ');
 
-      const userPrompt = `Collector request: "${trimmedQuery}"${focusNote}\n\nCellar inventory (${compactBottles.length} bottles):\n${JSON.stringify(compactBottles)}`;
+      const userPrompt = isFocusedPairing
+        ? `Collector request: "${trimmedQuery}"\n\nTarget bottle to pair:\n${JSON.stringify(focusBottle)}`
+        : `Collector request: "${trimmedQuery}"\n\nCellar inventory (${compactBottles.length} bottles):\n${JSON.stringify(compactBottles)}`;
 
-      const ai = getGeminiClient();
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: userPrompt }],
-          },
-        ],
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: {
+      const responseSchema = isFocusedPairing
+        ? {
+            type: Type.OBJECT,
+            properties: {
+              lead: { type: Type.STRING },
+              pairings: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    dish: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                  },
+                  required: ['dish', 'reason'],
+                },
+              },
+              refinements: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['lead', 'pairings', 'refinements'],
+          }
+        : {
             type: Type.OBJECT,
             properties: {
               lead: { type: Type.STRING },
@@ -338,7 +361,21 @@ async function startServer() {
               },
             },
             required: ['lead', 'picks', 'refinements'],
+          };
+
+      const ai = getGeminiClient();
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }],
           },
+        ],
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema,
           temperature: 0.3,
           maxOutputTokens: 1000,
         },
@@ -351,22 +388,39 @@ async function startServer() {
 
       const parsed = JSON.parse(outputText);
       const seenIds = new Set<string>();
-      const groundedPicks = (Array.isArray(parsed?.picks) ? parsed.picks : [])
-        .filter((pick: any) => {
-          if (!pick || typeof pick.bottleId !== 'string' || !validBottleIds.has(pick.bottleId)) {
-            return false;
-          }
-          if (seenIds.has(pick.bottleId)) {
-            return false;
-          }
-          seenIds.add(pick.bottleId);
-          return true;
-        })
-        .slice(0, 4)
-        .map((pick: any) => ({
-          bottleId: pick.bottleId,
-          reason: typeof pick.reason === 'string' ? pick.reason.trim() : '',
-        }));
+      const groundedPicks = isFocusedPairing
+        ? []
+        : (Array.isArray(parsed?.picks) ? parsed.picks : [])
+            .filter((pick: any) => {
+              if (!pick || typeof pick.bottleId !== 'string' || !validBottleIds.has(pick.bottleId)) {
+                return false;
+              }
+              if (seenIds.has(pick.bottleId)) {
+                return false;
+              }
+              seenIds.add(pick.bottleId);
+              return true;
+            })
+            .slice(0, 4)
+            .map((pick: any) => ({
+              bottleId: pick.bottleId,
+              reason: typeof pick.reason === 'string' ? pick.reason.trim() : '',
+            }));
+
+      const groundedPairings = isFocusedPairing
+        ? (Array.isArray(parsed?.pairings) ? parsed.pairings : [])
+            .filter(
+              (item: any) =>
+                item &&
+                typeof item.dish === 'string' &&
+                item.dish.trim().length > 0
+            )
+            .slice(0, 5)
+            .map((item: any) => ({
+              dish: item.dish.trim(),
+              reason: typeof item.reason === 'string' ? item.reason.trim() : '',
+            }))
+        : [];
 
       const refinements = (Array.isArray(parsed?.refinements) ? parsed.refinements : [])
         .filter((r: any) => typeof r === 'string' && r.trim().length > 0)
@@ -376,6 +430,8 @@ async function startServer() {
       const lead =
         typeof parsed?.lead === 'string' && parsed.lead.trim()
           ? parsed.lead.trim()
+          : isFocusedPairing
+          ? 'Pairing and serving guidance for this bottle.'
           : groundedPicks.length > 0
           ? 'Recommended pulls from your cellar.'
           : 'No bottles in your current cellar match that request closely.';
@@ -383,6 +439,7 @@ async function startServer() {
       return res.json({
         lead,
         picks: groundedPicks,
+        pairings: groundedPairings,
         refinements,
       });
     } catch (err: any) {

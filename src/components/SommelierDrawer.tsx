@@ -5,11 +5,12 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Bottle, StorageUnit, formatSlotLabel, getBottleMaturity, getBottleReferenceProfile } from '../types/cellar';
-import { X, ArrowRight, MapPin, Wine, RotateCcw, ChevronUp } from 'lucide-react';
+import { X, ArrowRight, MapPin, Wine, RotateCcw, ChevronUp, Utensils } from 'lucide-react';
 
 interface PullSheetResponse {
   lead: string;
   picks: Array<{ bottleId: string; reason: string }>;
+  pairings?: Array<{ dish: string; reason: string }>;
   refinements: string[];
 }
 
@@ -33,6 +34,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
+  const [activeFocusId, setActiveFocusId] = useState<string | null>(null);
   const [result, setResult] = useState<PullSheetResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
 
       setQuery(trimmed);
       setActiveQuery(trimmed);
+      setActiveFocusId(targetFocusId ?? null);
       setIsMobilePeek(false);
       setIsLoading(true);
       setError(null);
@@ -83,12 +86,18 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
         if (!res.ok) throw new Error(data?.error || `Cellar lookup failed (HTTP ${res.status}).`);
 
         const nextPicks: PullSheetResponse['picks'] = Array.isArray(data.picks) ? data.picks : [];
+        const nextPairings: NonNullable<PullSheetResponse['pairings']> = Array.isArray(data.pairings) ? data.pairings : [];
         setResult({
           lead: typeof data.lead === 'string' ? data.lead : '',
           picks: nextPicks,
+          pairings: nextPairings,
           refinements: Array.isArray(data.refinements) ? data.refinements : [],
         });
-        onHighlightedIdsChange(new Set(nextPicks.map((p) => p.bottleId).filter((id) => bottleMap.has(id))));
+        if (targetFocusId && bottleMap.has(targetFocusId)) {
+          onHighlightedIdsChange(new Set([targetFocusId]));
+        } else {
+          onHighlightedIdsChange(new Set(nextPicks.map((p) => p.bottleId).filter((id) => bottleMap.has(id))));
+        }
       } catch (err: any) {
         if (err?.name !== 'AbortError') setError(err?.message || 'Unable to consult your cellar right now.');
       } finally {
@@ -129,10 +138,13 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
   const hydratedPicks = (result?.picks || [])
     .map((p) => { const bottle = bottleMap.get(p.bottleId); return bottle ? { bottle, reason: p.reason } : null; })
     .filter((item): item is { bottle: Bottle; reason: string } => item !== null);
+  const focusedBottle = activeFocusId ? bottleMap.get(activeFocusId) ?? null : null;
+  const foodPairings = result?.pairings || [];
+  const isFocusedPairingView = Boolean(focusedBottle);
 
   const handleReset = () => {
     abortRef.current?.abort();
-    setQuery(''); setActiveQuery(''); setResult(null); setError(null); setIsLoading(false); setIsMobilePeek(false);
+    setQuery(''); setActiveQuery(''); setActiveFocusId(null); setResult(null); setError(null); setIsLoading(false); setIsMobilePeek(false);
     onHighlightedIdsChange(new Set());
     scheduleFocus(40);
   };
@@ -228,59 +240,101 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
 
           {!isLoading && !error && result && (
             <div className="space-y-4">
-              <div className="space-y-1">
-                <h3 className="text-sm font-bold text-[#1A1917] leading-snug">{activeQuery}</h3>
-                {result.lead && <p className="text-xs text-[#57534E] leading-relaxed">{result.lead}</p>}
-              </div>
+              {isFocusedPairingView && focusedBottle ? (
+                <>
+                  <div className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6B1D2A]">Pairing Guide</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[#F5F4F0] border border-[#E4E1D8] text-[11px] font-mono font-semibold text-[#1A1917]">
+                        {focusedBottle.slotId ? formatSlotLabel(focusedBottle.slotId, storageUnits) : 'Staging Shelf'}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-bold text-[#1A1917] leading-snug">
+                      {focusedBottle.vintage === 'NV' ? 'NV' : focusedBottle.vintage} {focusedBottle.producer}
+                      {focusedBottle.wineName ? ` · ${focusedBottle.wineName}` : ''}
+                    </h3>
+                    {result.lead && <p className="text-xs text-[#57534E] leading-relaxed">{result.lead}</p>}
+                  </div>
 
-              {hydratedPicks.length > 0 ? (
-                <div className="space-y-3">
-                  {hydratedPicks.map(({ bottle, reason }) => {
-                    const maturity = getBottleMaturity(bottle);
-                    const slotText = bottle.slotId ? formatSlotLabel(bottle.slotId, storageUnits) : 'Staging Shelf';
-                    const metaLine = [bottle.varietal || bottle.style, bottle.region].filter(Boolean).join(' · ');
-                    return (
-                      <article key={bottle.id} className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md bg-[#F5F4F0] border border-[#E4E1D8] text-[11px] font-mono font-semibold text-[#1A1917]">{slotText}</span>
-                          {(maturity || bottle.drinkingWindow) && (
-                            <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${maturity ? maturity.badgeClass : 'bg-[#F5F4F0] text-[#57534E] border-[#E4E1D8]'}`}>
-                              {maturity ? `${maturity.label}${bottle.drinkingWindow ? ` · ${bottle.drinkingWindow}` : ''}` : bottle.drinkingWindow}
-                            </span>
-                          )}
-                        </div>
-                        <div className="space-y-0.5">
-                          <h4 className="text-sm font-bold text-[#1A1917] leading-snug">
-                            {bottle.vintage === 'NV' ? 'NV' : bottle.vintage} {bottle.producer}{bottle.wineName ? ` · ${bottle.wineName}` : ''}
-                          </h4>
-                          {metaLine && <p className="text-[11px] text-[#57534E] truncate">{metaLine}</p>}
-                        </div>
-                        {reason && <p className="text-xs text-[#1A1917]/90 leading-snug">{reason}</p>}
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <button type="button" onClick={() => { onLocateBottle(bottle); if (window.innerWidth < 1024) setIsMobilePeek(true); }} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-[#E4E1D8] bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#1A1917] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                            <MapPin className="w-3.5 h-3.5 text-[#57534E] shrink-0" />
-                            <span>Locate on rack</span>
-                          </button>
-                          <button type="button" onClick={() => onOpenBottle(bottle)} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg bg-[#6B1D2A] hover:bg-[#561621] text-[#FDFCFA] text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer">
-                            Open bottle
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                  {foodPairings.length > 0 && (
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">Food Pairing Ideas</p>
+                      {foodPairings.map((item, idx) => (
+                        <article key={`${item.dish}-${idx}`} className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] space-y-1">
+                          <div className="flex items-start gap-2">
+                            <Utensils className="w-3.5 h-3.5 text-[#6B1D2A] shrink-0 mt-0.5" />
+                            <h4 className="text-sm font-semibold text-[#1A1917] leading-snug">{item.dish}</h4>
+                          </div>
+                          {item.reason && <p className="text-xs text-[#57534E] leading-relaxed pl-5.5">{item.reason}</p>}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : (
-                <div className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] text-xs text-[#57534E]">
-                  No specific bottles matched in your active racks. Try broadening the style or pairing.
-                </div>
+                <>
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-[#1A1917] leading-snug">{activeQuery}</h3>
+                    {result.lead && <p className="text-xs text-[#57534E] leading-relaxed">{result.lead}</p>}
+                  </div>
+
+                  {hydratedPicks.length > 0 ? (
+                    <div className="space-y-3">
+                      {hydratedPicks.map(({ bottle, reason }) => {
+                        const maturity = getBottleMaturity(bottle);
+                        const slotText = bottle.slotId ? formatSlotLabel(bottle.slotId, storageUnits) : 'Staging Shelf';
+                        const metaLine = [bottle.varietal || bottle.style, bottle.region].filter(Boolean).join(' · ');
+                        return (
+                          <article key={bottle.id} className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span className="px-2 py-0.5 rounded-md bg-[#F5F4F0] border border-[#E4E1D8] text-[11px] font-mono font-semibold text-[#1A1917]">{slotText}</span>
+                              {(maturity || bottle.drinkingWindow) && (
+                                <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${maturity ? maturity.badgeClass : 'bg-[#F5F4F0] text-[#57534E] border-[#E4E1D8]'}`}>
+                                  {maturity ? `${maturity.label}${bottle.drinkingWindow ? ` · ${bottle.drinkingWindow}` : ''}` : bottle.drinkingWindow}
+                                </span>
+                              )}
+                            </div>
+                            <div className="space-y-0.5">
+                              <h4 className="text-sm font-bold text-[#1A1917] leading-snug">
+                                {bottle.vintage === 'NV' ? 'NV' : bottle.vintage} {bottle.producer}{bottle.wineName ? ` · ${bottle.wineName}` : ''}
+                              </h4>
+                              {metaLine && <p className="text-[11px] text-[#57534E] truncate">{metaLine}</p>}
+                            </div>
+                            {reason && <p className="text-xs text-[#1A1917]/90 leading-snug">{reason}</p>}
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                              <button type="button" onClick={() => { onLocateBottle(bottle); if (window.innerWidth < 1024) setIsMobilePeek(true); }} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg border border-[#E4E1D8] bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#1A1917] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                                <MapPin className="w-3.5 h-3.5 text-[#57534E] shrink-0" />
+                                <span>Locate on rack</span>
+                              </button>
+                              <button type="button" onClick={() => onOpenBottle(bottle)} className="min-h-11 sm:min-h-9 px-2.5 rounded-lg bg-[#6B1D2A] hover:bg-[#561621] text-[#FDFCFA] text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer">
+                                Open bottle
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#E4E1D8] text-xs text-[#57534E]">
+                      No specific bottles matched in your active racks. Try broadening the style or pairing.
+                    </div>
+                  )}
+                </>
               )}
 
               {result.refinements.length > 0 && (
                 <div className="pt-1 space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">Refine Pull Sheet</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+                    {isFocusedPairingView ? 'Explore More Pairings' : 'Refine Pull Sheet'}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {result.refinements.map((chip) => (
-                      <button key={chip} type="button" onClick={() => submitQuery(`${activeQuery} — ${chip}`.slice(0, 500), null)} className="min-h-11 sm:min-h-8 px-3 py-1.5 rounded-full bg-[#FDFCFA] hover:bg-[#FAF8F4] border border-[#E4E1D8] hover:border-[#6B1D2A]/50 text-xs font-medium text-[#1A1917] transition-colors cursor-pointer">
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => submitQuery(`${activeQuery} — ${chip}`.slice(0, 500), isFocusedPairingView ? activeFocusId : null)}
+                        className="min-h-11 sm:min-h-8 px-3 py-1.5 rounded-full bg-[#FDFCFA] hover:bg-[#FAF8F4] border border-[#E4E1D8] hover:border-[#6B1D2A]/50 text-xs font-medium text-[#1A1917] transition-colors cursor-pointer"
+                      >
                         {chip}
                       </button>
                     ))}

@@ -21,10 +21,11 @@ export const RELEASES: ReleaseNote[] = [
   {
     version: 'v1.4.6',
     fullVersion: 'v1.4.6-focus-bottle-pairing',
-    title: 'Cleaner "Pair This" Recommendations',
-    summary: 'The Pair This button now shows food pairing advice without re-listing the bottle you already have open.',
+    title: 'Focused Food Pairings on "Pair This"',
+    summary: 'Clicking Pair This on a bottle now shows tailored food pairing ideas and serving advice for that specific wine without listing other bottles below.',
     highlights: [
-      'Removed the focus bottle from the AI recommendations so Pair This only shows pairing advice and truly complementary cellar picks.',
+      'Dedicated dish pairing cards and serving guidance when pairing a specific bottle.',
+      'Removed unrelated cellar wine picks from the Pair This view, while keeping full cellar pulls in Ask Your Cellar.',
     ],
   },
   {
