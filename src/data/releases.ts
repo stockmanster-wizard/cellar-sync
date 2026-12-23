@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.6-focus-bottle-pairing';
-export const APP_VERSION_SHORT = 'v1.4.6';
+export const APP_VERSION = 'v1.4.7-ask-cta-refresh';
+export const APP_VERSION_SHORT = 'v1.4.7';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.7',
+    fullVersion: 'v1.4.7-ask-cta-refresh',
+    title: 'Clearer "Ask" CTA & Pairing Header',
+    summary: 'Retired the "Pull" button in favor of a cleaner responsive "Ask" CTA and mode-aware drawer header.',
+    highlights: [
+      'Replaced "Pull →" with plain "Ask" on desktop and a compact 44×44px ↑ button on mobile for wider prompt typing.',
+      'Aligned drawer headings to "Ask Your Cellar" (and "Pairing Guide" when pairing a specific bottle) with "Try asking" quick prompts.',
+    ],
+  },
   {
     version: 'v1.4.6',
     fullVersion: 'v1.4.6-focus-bottle-pairing',

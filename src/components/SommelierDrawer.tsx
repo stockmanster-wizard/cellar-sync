@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Bottle, StorageUnit, formatSlotLabel, getBottleMaturity, getBottleReferenceProfile } from '../types/cellar';
-import { X, ArrowRight, MapPin, Wine, RotateCcw, ChevronUp, Utensils } from 'lucide-react';
+import { X, ArrowRight, ArrowUp, MapPin, Wine, RotateCcw, ChevronUp, Utensils } from 'lucide-react';
 
 interface PullSheetResponse {
   lead: string;
@@ -152,14 +152,16 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
   return (
     <aside
       role="dialog"
-      aria-label="Cellar Pull Sheet"
+      aria-label={isFocusedPairingView ? 'Pairing Guide' : 'Ask Your Cellar'}
       className={`fixed z-40 inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom,16px))] sm:bottom-[calc(3.25rem+env(safe-area-inset-bottom,16px))] bg-[#F5F4F0] text-[#1A1917] border-t border-[#E4E1D8] rounded-t-2xl shadow-2xl flex flex-col transition-[height] duration-200 lg:w-[400px] lg:top-14 lg:right-0 lg:bottom-0 lg:left-auto lg:h-auto lg:rounded-none lg:border-t-0 lg:border-l ${isMobilePeek ? 'h-[72px]' : 'h-[65dvh]'}`}
     >
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#E4E1D8] shrink-0">
         <button type="button" disabled={!isMobilePeek} onClick={() => setIsMobilePeek(false)} className={`flex items-center gap-2 min-w-0 text-left ${isMobilePeek ? 'cursor-pointer flex-1' : 'cursor-default'}`}>
           <Wine className="w-4 h-4 text-[#6B1D2A] shrink-0" />
           <div className="min-w-0">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#1A1917] truncate">Cellar Pull Sheet</h2>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#1A1917] truncate">
+              {isFocusedPairingView ? 'Pairing Guide' : 'Ask Your Cellar'}
+            </h2>
             <p className="text-[11px] text-[#57534E] truncate">
               {isMobilePeek ? 'Viewing rack · Tap to expand picks' : `${bottles.length} active ${bottles.length === 1 ? 'bottle' : 'bottles'} indexed`}
             </p>
@@ -170,7 +172,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
           {(result || error) && !isMobilePeek && (
             <button type="button" onClick={handleReset} className="px-2.5 min-h-11 sm:min-h-8 text-xs font-medium text-[#57534E] hover:text-[#1A1917] hover:bg-[#EAE7DF] rounded-lg transition-colors cursor-pointer">Clear</button>
           )}
-          <button type="button" onClick={onClose} aria-label="Close Cellar Pull Sheet" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 flex items-center justify-center text-[#57534E] hover:text-[#1A1917] hover:bg-[#EAE7DF] rounded-lg transition-colors cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close Ask Your Cellar" className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 flex items-center justify-center text-[#57534E] hover:text-[#1A1917] hover:bg-[#EAE7DF] rounded-lg transition-colors cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -189,9 +191,14 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
               placeholder="Ask for a pairing, style, or bottle..."
               className="flex-1 min-w-0 px-3 py-2 text-base sm:text-sm bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl text-[#1A1917] placeholder:text-[#57534E]/85 focus:outline-none focus:border-[#6B1D2A] focus:ring-1 focus:ring-[#6B1D2A]"
             />
-            <button type="submit" disabled={isLoading || !query.trim()} aria-label="Get cellar pull sheet" className="min-h-11 sm:min-h-9 px-3.5 bg-[#6B1D2A] hover:bg-[#561621] disabled:opacity-45 text-[#FDFCFA] rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0">
-              <span>Pull</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+            <button
+              type="submit"
+              disabled={isLoading || !query.trim()}
+              aria-label="Ask"
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0 sm:px-4 bg-[#6B1D2A] hover:bg-[#561621] disabled:opacity-45 text-[#FDFCFA] rounded-xl text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowUp className="w-4 h-4 sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline">Ask</span>
             </button>
           </div>
         </form>
@@ -199,7 +206,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {error && (
             <div role="alert" className="p-3.5 rounded-xl bg-[#FDFCFA] border border-[#6B1D2A]/35 space-y-2.5">
-              <p className="text-xs font-semibold text-[#6B1D2A]">Unable to generate pull sheet</p>
+              <p className="text-xs font-semibold text-[#6B1D2A]">Unable to answer right now</p>
               <p className="text-xs text-[#57534E] leading-relaxed">{error}</p>
               <button type="button" onClick={() => submitQuery(lastReqRef.current.query || query, lastReqRef.current.focusId)} className="min-h-11 sm:min-h-8 px-3 rounded-lg bg-[#6B1D2A] hover:bg-[#561621] text-[#FDFCFA] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -224,10 +231,10 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
           {!isLoading && !result && !error && (
             <div className="space-y-3">
               <p className="text-xs leading-relaxed text-[#57534E]">
-                Pull specific bottles from your racks by dish, mood, or drinking window. Every pick comes directly from your active cellar.
+                Ask for bottles by dish, mood, or drinking window. Every pick comes directly from your active cellar.
               </p>
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">Quick Pulls</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">Try asking</p>
                 {QUICK_PROMPTS.map((prompt) => (
                   <button key={prompt} type="button" onClick={() => submitQuery(prompt, null)} className="w-full min-h-11 px-3.5 py-2.5 text-left text-xs font-medium text-[#1A1917] bg-[#FDFCFA] hover:bg-[#FAF8F4] border border-[#E4E1D8] hover:border-[#6B1D2A]/40 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer">
                     <span>{prompt}</span>
@@ -325,7 +332,7 @@ export const SommelierDrawer: React.FC<SommelierDrawerProps> = ({
               {result.refinements.length > 0 && (
                 <div className="pt-1 space-y-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
-                    {isFocusedPairingView ? 'Explore More Pairings' : 'Refine Pull Sheet'}
+                    {isFocusedPairingView ? 'Explore More Pairings' : 'Refine Results'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {result.refinements.map((chip) => (

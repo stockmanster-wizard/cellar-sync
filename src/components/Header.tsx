@@ -166,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenSommelier}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1A1917] bg-[#FDFCFA] hover:bg-[#F5F4F0] border border-[#E4E1D8] rounded-xl transition-colors whitespace-nowrap shrink-0 min-h-10 cursor-pointer"
-              title="Open Cellar Pull Sheet (⌘K)"
+              title="Ask Your Cellar (⌘K)"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#6B1D2A] shrink-0" />
               <span>Ask your cellar…</span>
@@ -430,7 +430,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onOpenWhatsNew?.();
                       }}
                       className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-[11px] text-[#57534E] hover:text-[#1A1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer"
-                      title={`Live Build Version: Cleaner "Pair This" Recommendations (${APP_VERSION})`}
+                      title={`Live Build Version: Clearer "Ask" CTA & Microcopy (${APP_VERSION})`}
                     >
                       <span className="inline-flex items-center gap-1.5 font-medium text-[#1A1917]">
                         <span>What&apos;s new</span>
