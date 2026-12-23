@@ -841,8 +841,10 @@ async function loadTenantFromFirestore(userId: string) {
   try {
     const bottlesQuery = query(collection(db, 'users', userId, 'bottles'), where('user_id', '==', userId));
     let bottlesSnap;
+    let fetchedFromServer = false;
     try {
       bottlesSnap = await getDocsFromServer(bottlesQuery);
+      fetchedFromServer = true;
     } catch {
       // Offline or unreachable; fall back to local Firestore cache
       bottlesSnap = await getDocs(bottlesQuery);
@@ -851,7 +853,8 @@ async function loadTenantFromFirestore(userId: string) {
     const cloudBottles: Bottle[] = [];
     const cloudBottlesById = new Map<string, Bottle>();
     bottlesSnap.forEach((d) => {
-      const { bottle } = normalizeBottleRecord(d.data() as Bottle);
+      const rawData = d.data() as Bottle;
+      const { bottle } = normalizeBottleRecord({ ...rawData, id: rawData.id || d.id });
       cloudBottles.push(bottle);
       cloudBottlesById.set(bottle.id, bottle);
     });
@@ -859,101 +862,225 @@ async function loadTenantFromFirestore(userId: string) {
     const allRaw = loadRawBottles();
     const otherTenantBottles = allRaw.filter((b) => b.user_id !== userId);
     const localBottles = allRaw.filter((b) => b.user_id === userId);
+    const localBottlesById = new Map<string, Bottle>();
+    for (const localB of localBottles) {
+      localBottlesById.set(localB.id, localB);
+    }
+
+    const pendingForUser = Array.from(pendingBottleSyncs.values()).filter(
+      (b) => b.user_id === userId && !tombstones.has(b.id)
+    );
 
     // Ensure any IndexedDB cached images are attached before merging
     const allCandidateIds = Array.from(
-      new Set([...localBottles.map((b) => b.id), ...cloudBottles.map((b) => b.id)])
+      new Set([
+        ...localBottles.map((b) => b.id),
+        ...cloudBottles.map((b) => b.id),
+        ...pendingForUser.map((b) => b.id),
+      ])
     );
     const cachedImageMap = await batchGetImages(allCandidateIds);
 
     const mergedMap = new Map<string, Bottle>();
 
-    // 1. Seed with active local bottles (unless tombstoned)
-    for (const localB of localBottles) {
-      if (!tombstones.has(localB.id)) {
-        const cachedImg = cachedImageMap.get(localB.id);
-        if (!localB.imageUrl && cachedImg) {
-          localB.imageUrl = cachedImg;
-          if (!localB.visualMode) {
-            localB.visualMode = 'photo';
-          }
+    if (fetchedFromServer) {
+      // Cloud Single Source of Truth: build solely from cloudBottles (minus tombstones) + pendingBottleSyncs
+      const tombstoneDeletePromises: Promise<void>[] = [];
+
+      // 1. Reconcile authoritative cloud bottles
+      for (const cloudB of cloudBottles) {
+        if (tombstones.has(cloudB.id)) {
+          // Await pending cloud deletion so deletes finish reliably on the server before updating state
+          tombstoneDeletePromises.push(
+            deleteDoc(doc(db, 'users', userId, 'bottles', cloudB.id))
+              .then(() => removeTombstone(cloudB.id))
+              .catch((err) => {
+                handleFirestoreError(err, OperationType.DELETE, `${bottlesPath}/${cloudB.id}`);
+              })
+          );
+          continue;
         }
-        mergedMap.set(localB.id, localB);
-      }
-    }
 
-    // 2. Reconcile cloud bottles non-destructively
-    for (const cloudB of cloudBottles) {
-      if (tombstones.has(cloudB.id)) {
-        // Retry pending cloud deletion and remove from tombstones on confirmation
-        deleteDoc(doc(db, 'users', userId, 'bottles', cloudB.id))
-          .then(() => removeTombstone(cloudB.id))
-          .catch(() => {});
-        continue;
+        const localB = localBottlesById.get(cloudB.id);
+        if (!localB) {
+          const effectiveCloudImage = cloudB.imageUrl || cachedImageMap.get(cloudB.id);
+          mergedMap.set(
+            cloudB.id,
+            attachUpdatedAt(
+              {
+                ...cloudB,
+                ...(effectiveCloudImage !== undefined ? { imageUrl: effectiveCloudImage } : {}),
+                ...(cloudB.visualMode || effectiveCloudImage
+                  ? { visualMode: cloudB.visualMode || 'photo' }
+                  : {}),
+              },
+              cloudB.updatedAt
+            )
+          );
+        } else {
+          const localTs = Date.parse(localB.updatedAt || localB.addedAt || '1970-01-01');
+          const cloudTs = Date.parse(cloudB.updatedAt || cloudB.addedAt || '1970-01-01');
+          const winner = cloudTs >= localTs ? cloudB : localB;
+          const effectiveImage =
+            cloudB.imageUrl || localB.imageUrl || winner.imageUrl || cachedImageMap.get(cloudB.id);
+          mergedMap.set(
+            cloudB.id,
+            attachUpdatedAt(
+              {
+                ...winner,
+                ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
+                ...(winner.visualMode || effectiveImage
+                  ? { visualMode: winner.visualMode || 'photo' }
+                  : {}),
+              },
+              winner.updatedAt || localB.updatedAt || cloudB.updatedAt
+            )
+          );
+        }
       }
 
-      const localB = mergedMap.get(cloudB.id);
-      if (!localB) {
-        const effectiveCloudImage = cloudB.imageUrl || cachedImageMap.get(cloudB.id);
-        mergedMap.set(
-          cloudB.id,
-          attachUpdatedAt(
-            {
-              ...cloudB,
-              ...(effectiveCloudImage !== undefined ? { imageUrl: effectiveCloudImage } : {}),
-              ...(cloudB.visualMode || effectiveCloudImage
-                ? { visualMode: cloudB.visualMode || 'photo' }
-                : {}),
-            },
-            cloudB.updatedAt
-          )
-        );
-      } else {
-        const localTs = Date.parse(localB.updatedAt || localB.addedAt || '1970-01-01');
-        const cloudTs = Date.parse(cloudB.updatedAt || cloudB.addedAt || '1970-01-01');
-        const winner = cloudTs >= localTs ? cloudB : localB;
-        const effectiveImage =
-          cloudB.imageUrl || localB.imageUrl || winner.imageUrl || cachedImageMap.get(cloudB.id);
-        mergedMap.set(
-          cloudB.id,
-          attachUpdatedAt(
-            {
-              ...winner,
-              ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
-              ...(winner.visualMode || effectiveImage
-                ? { visualMode: winner.visualMode || 'photo' }
-                : {}),
-            },
-            winner.updatedAt || localB.updatedAt || cloudB.updatedAt
-          )
-        );
+      if (tombstoneDeletePromises.length > 0) {
+        await Promise.allSettled(tombstoneDeletePromises);
+      }
+
+      // 2. Preserve genuine offline/pending writes created on this device
+      for (const pendingB of pendingForUser) {
+        if (tombstones.has(pendingB.id)) continue;
+        const existing = mergedMap.get(pendingB.id);
+        if (!existing) {
+          const effectivePendingImage = pendingB.imageUrl || cachedImageMap.get(pendingB.id);
+          mergedMap.set(
+            pendingB.id,
+            attachUpdatedAt(
+              {
+                ...pendingB,
+                ...(effectivePendingImage !== undefined ? { imageUrl: effectivePendingImage } : {}),
+                ...(pendingB.visualMode || effectivePendingImage
+                  ? { visualMode: pendingB.visualMode || 'photo' }
+                  : {}),
+              },
+              pendingB.updatedAt
+            )
+          );
+        } else {
+          const pendingTs = Date.parse(pendingB.updatedAt || pendingB.addedAt || '1970-01-01');
+          const existingTs = Date.parse(existing.updatedAt || existing.addedAt || '1970-01-01');
+          const winner = pendingTs >= existingTs ? pendingB : existing;
+          const effectiveImage =
+            pendingB.imageUrl || existing.imageUrl || winner.imageUrl || cachedImageMap.get(pendingB.id);
+          mergedMap.set(
+            pendingB.id,
+            attachUpdatedAt(
+              {
+                ...winner,
+                ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
+                ...(winner.visualMode || effectiveImage
+                  ? { visualMode: winner.visualMode || 'photo' }
+                  : {}),
+              },
+              winner.updatedAt || pendingB.updatedAt || existing.updatedAt
+            )
+          );
+        }
+      }
+    } else {
+      // Offline fallback: safe local-first union merge preserving all locally cached bottles
+      // 1. Seed with active local bottles (unless tombstoned)
+      for (const localB of localBottles) {
+        if (!tombstones.has(localB.id)) {
+          const cachedImg = cachedImageMap.get(localB.id);
+          if (!localB.imageUrl && cachedImg) {
+            localB.imageUrl = cachedImg;
+            if (!localB.visualMode) {
+              localB.visualMode = 'photo';
+            }
+          }
+          mergedMap.set(localB.id, localB);
+        }
+      }
+
+      // 2. Reconcile cached Firestore bottles non-destructively
+      for (const cloudB of cloudBottles) {
+        if (tombstones.has(cloudB.id)) {
+          // Retry pending cloud deletion and remove from tombstones on confirmation
+          deleteDoc(doc(db, 'users', userId, 'bottles', cloudB.id))
+            .then(() => removeTombstone(cloudB.id))
+            .catch(() => {});
+          continue;
+        }
+
+        const localB = mergedMap.get(cloudB.id);
+        if (!localB) {
+          const effectiveCloudImage = cloudB.imageUrl || cachedImageMap.get(cloudB.id);
+          mergedMap.set(
+            cloudB.id,
+            attachUpdatedAt(
+              {
+                ...cloudB,
+                ...(effectiveCloudImage !== undefined ? { imageUrl: effectiveCloudImage } : {}),
+                ...(cloudB.visualMode || effectiveCloudImage
+                  ? { visualMode: cloudB.visualMode || 'photo' }
+                  : {}),
+              },
+              cloudB.updatedAt
+            )
+          );
+        } else {
+          const localTs = Date.parse(localB.updatedAt || localB.addedAt || '1970-01-01');
+          const cloudTs = Date.parse(cloudB.updatedAt || cloudB.addedAt || '1970-01-01');
+          const winner = cloudTs >= localTs ? cloudB : localB;
+          const effectiveImage =
+            cloudB.imageUrl || localB.imageUrl || winner.imageUrl || cachedImageMap.get(cloudB.id);
+          mergedMap.set(
+            cloudB.id,
+            attachUpdatedAt(
+              {
+                ...winner,
+                ...(effectiveImage !== undefined ? { imageUrl: effectiveImage } : {}),
+                ...(winner.visualMode || effectiveImage
+                  ? { visualMode: winner.visualMode || 'photo' }
+                  : {}),
+              },
+              winner.updatedAt || localB.updatedAt || cloudB.updatedAt
+            )
+          );
+        }
       }
     }
 
     const mergedUserBottles = Array.from(mergedMap.values()).filter((b) => !tombstones.has(b.id));
 
-    // High-Water Mark Sync Guard: never overwrite local inventory if merged result drops below non-tombstoned local count
-    const nonTombstonedLocalCount = localBottles.filter((b) => !tombstones.has(b.id)).length;
-    if (mergedUserBottles.length >= nonTombstonedLocalCount) {
-      updateHighWaterMark(userId, mergedUserBottles.length);
-      saveRawBottles([...mergedUserBottles, ...otherTenantBottles]);
+    if (fetchedFromServer) {
+      updateHighWaterMark(userId, mergedUserBottles.length, true);
+      saveRawBottles([...mergedUserBottles, ...otherTenantBottles], { allowShrinkForUser: userId });
+    } else {
+      // High-Water Mark Sync Guard: never overwrite local inventory if offline merged result drops below non-tombstoned local count
+      const nonTombstonedLocalCount = localBottles.filter((b) => !tombstones.has(b.id)).length;
+      if (mergedUserBottles.length >= nonTombstonedLocalCount) {
+        updateHighWaterMark(userId, mergedUserBottles.length);
+        saveRawBottles([...mergedUserBottles, ...otherTenantBottles]);
+      }
     }
 
     // Release cold-boot hydration gate immediately once merged inventory is in memory
     setHydratingState(false);
 
-    // 3. Backfill local-only or newer local bottles to Firestore asynchronously
+    // 3. Backfill pending offline writes (or newer/image-missing updates for existing cloud docs) asynchronously
     const backfillPromises: Promise<void>[] = [];
+    const currentTombstones = loadTombstones();
     for (const mergedB of mergedUserBottles) {
-      if (tombstones.has(mergedB.id)) continue;
+      if (currentTombstones.has(mergedB.id)) continue;
       const cloudB = cloudBottlesById.get(mergedB.id);
       if (!cloudB) {
-        backfillPromises.push(syncBottleToFirestore(mergedB));
+        // When synced from live server, NEVER re-upload non-pending localStorage bottles
+        if (!fetchedFromServer || pendingBottleSyncs.has(mergedB.id)) {
+          backfillPromises.push(syncBottleToFirestore(mergedB));
+        }
       } else {
         const cloudTs = Date.parse(cloudB.updatedAt || cloudB.addedAt || '1970-01-01');
         const mergedTs = Date.parse(mergedB.updatedAt || mergedB.addedAt || '1970-01-01');
         const cloudMissingImage = Boolean(mergedB.imageUrl && !cloudB.imageUrl);
-        if (mergedTs > cloudTs || cloudMissingImage) {
+        if (pendingBottleSyncs.has(mergedB.id) || mergedTs > cloudTs || cloudMissingImage) {
           backfillPromises.push(syncBottleToFirestore(mergedB));
         }
       }
@@ -969,8 +1096,10 @@ async function loadTenantFromFirestore(userId: string) {
   try {
     const unitsQuery = query(collection(db, 'users', userId, 'storageUnits'), where('user_id', '==', userId));
     let unitsSnap;
+    let unitsFetchedFromServer = false;
     try {
       unitsSnap = await getDocsFromServer(unitsQuery);
+      unitsFetchedFromServer = true;
     } catch {
       // Offline or unreachable; fall back to local Firestore cache
       unitsSnap = await getDocs(unitsQuery);
@@ -979,27 +1108,48 @@ async function loadTenantFromFirestore(userId: string) {
       const cloudUnits: StorageUnit[] = [];
       const cloudUnitIds = new Set<string>();
       unitsSnap.forEach((d) => {
-        const u = d.data() as StorageUnit;
+        const rawUnit = d.data() as StorageUnit;
+        const u: StorageUnit = { ...rawUnit, id: rawUnit.id || d.id };
         cloudUnits.push(u);
         cloudUnitIds.add(u.id);
       });
 
       const allUnits = loadRawUnits();
       const otherTenantUnits = allUnits.filter((u) => u.user_id !== userId);
-      const localUserUnits = allUnits.filter((u) => u.user_id === userId);
-
       const unitMap = new Map<string, StorageUnit>();
-      localUserUnits.forEach((u) => unitMap.set(u.id, u));
-      cloudUnits.forEach((cu) => unitMap.set(cu.id, cu));
 
-      const mergedUserUnits = Array.from(unitMap.values());
-      saveRawUnits([...mergedUserUnits, ...otherTenantUnits]);
-
-      mergedUserUnits.forEach((u) => {
-        if (!cloudUnitIds.has(u.id)) {
-          syncUnitToFirestore(u);
+      if (unitsFetchedFromServer) {
+        // Cloud Single Source of Truth: authoritative cloudUnits + pendingUnitSyncs for this user
+        cloudUnits.forEach((cu) => unitMap.set(cu.id, cu));
+        for (const pendingU of pendingUnitSyncs.values()) {
+          if (pendingU.user_id === userId) {
+            unitMap.set(pendingU.id, pendingU);
+          }
         }
-      });
+
+        const mergedUserUnits = Array.from(unitMap.values());
+        saveRawUnits([...mergedUserUnits, ...otherTenantUnits]);
+
+        mergedUserUnits.forEach((u) => {
+          if (!cloudUnitIds.has(u.id) && pendingUnitSyncs.has(u.id)) {
+            syncUnitToFirestore(u);
+          }
+        });
+      } else {
+        // Offline fallback: safe union merge preserving local units
+        const localUserUnits = allUnits.filter((u) => u.user_id === userId);
+        localUserUnits.forEach((u) => unitMap.set(u.id, u));
+        cloudUnits.forEach((cu) => unitMap.set(cu.id, cu));
+
+        const mergedUserUnits = Array.from(unitMap.values());
+        saveRawUnits([...mergedUserUnits, ...otherTenantUnits]);
+
+        mergedUserUnits.forEach((u) => {
+          if (!cloudUnitIds.has(u.id)) {
+            syncUnitToFirestore(u);
+          }
+        });
+      }
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, unitsPath);

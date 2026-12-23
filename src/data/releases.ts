@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.2-live-cloud-sync';
-export const APP_VERSION_SHORT = 'v1.4.2';
+export const APP_VERSION = 'v1.4.3-cloud-truth-sync';
+export const APP_VERSION_SHORT = 'v1.4.3';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.3',
+    fullVersion: 'v1.4.3-cloud-truth-sync',
+    title: 'Live Cloud Sync — Single Source of Truth',
+    summary: 'Firestore is now the authoritative source of truth across all of your devices so deleted bottles stay deleted everywhere.',
+    highlights: [
+      'Deleting a bottle or storage rack on one device permanently removes it across every phone, tablet, and computer without stale browser caches bringing it back.',
+      'Offline changes created on a device still queue safely and sync to the cloud automatically as soon as you reconnect.',
+    ],
+  },
   {
     version: 'v1.4.2',
     fullVersion: 'v1.4.2-live-cloud-sync',
