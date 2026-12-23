@@ -98,7 +98,7 @@ export const RackGrid: React.FC<RackGridProps> = ({
   const isMinimap = densityMode === 'minimap';
 
   const gridTemplateColumns = isMinimap
-    ? `32px repeat(${unit.columns}, minmax(28px, 1fr))`
+    ? `32px repeat(${unit.columns}, minmax(38px, 1fr))`
     : isFluidDetail
     ? `32px repeat(${unit.columns}, minmax(0, 1fr))`
     : `32px repeat(${unit.columns}, minmax(76px, 1fr))`;
@@ -266,14 +266,14 @@ export const RackGrid: React.FC<RackGridProps> = ({
       <div className="relative">
         <div className="overflow-x-auto pb-1.5 pt-0.5">
           <div
-            className={isFluidDetail ? 'w-full' : 'w-max min-w-full'}
-            style={
-              isFluidDetail
+            className="w-full"
+            style={{
+              minWidth: isFluidDetail
                 ? undefined
                 : isMinimap
-                ? { minWidth: `calc(32px + ${unit.columns} * 28px + ${unit.columns} * 4px)` }
-                : { minWidth: `calc(32px + ${unit.columns} * 76px + ${unit.columns} * 6px)` }
-            }
+                ? `max(100%, calc(32px + ${unit.columns} * 38px + ${unit.columns} * 6px))`
+                : `max(100%, calc(32px + ${unit.columns} * 76px + ${unit.columns} * 6px))`,
+            }}
           >
             <div
               className="grid gap-1 sm:gap-1.5 items-center"
@@ -306,7 +306,7 @@ export const RackGrid: React.FC<RackGridProps> = ({
                     {/* Sticky Row Indicator */}
                     <div
                       className={`${
-                        isMinimap ? 'h-9' : 'h-[74px] sm:h-[76px]'
+                        isMinimap ? 'h-11 sm:h-10' : 'h-[74px] sm:h-[76px]'
                       } sticky left-0 z-20 bg-[#FDFCFA] border-r border-[#E4E1D8] flex items-center justify-center select-none`}
                     >
                       <span className="text-[11px] font-mono font-semibold text-[#66625B] tabular-nums">
@@ -378,7 +378,7 @@ export const RackGrid: React.FC<RackGridProps> = ({
                               onClick={() => setInspectedSlotId(slotId)}
                               title={`${bottle.vintage} ${bottle.producer} (${slotId})`}
                               aria-label={`${bottle.vintage === 'NV' ? 'NV' : bottle.vintage} ${bottle.producer}, Row ${row} Column ${col}${isPeak ? ', Peak drinking window' : ''}`}
-                              className={`h-9 w-full rounded-md border flex items-center justify-center relative transition-all cursor-pointer ${
+                              className={`h-11 sm:h-10 w-full rounded-md border flex items-center justify-center relative transition-all cursor-pointer ${
                                 isBottleHighlighted
                                   ? 'border-[#6B1D2A] bg-[#F7ECEE] ring-2 ring-[#6B1D2A]/30 opacity-100 z-10'
                                   : `bg-[#FDFCFA] border-[#E4E1D8] hover:border-[#B8B2A6] ${
@@ -395,12 +395,12 @@ export const RackGrid: React.FC<RackGridProps> = ({
                               }`}
                             >
                               <span
-                                className="w-2.5 h-2.5 rounded-full"
+                                className="w-3.5 h-3.5 rounded-full"
                                 style={{ backgroundColor: styleMeta?.dotColor || '#6B1D2A' }}
                               />
                               {isPeak && (
                                 <span
-                                  className="absolute top-0.5 right-0.5 text-[8px] leading-none font-bold text-[#2B593F]"
+                                  className="absolute top-0.5 right-0.5 text-[10px] leading-none font-bold text-[#2B593F]"
                                   aria-label="Peak Drinking Window"
                                 >
                                   ★
@@ -417,7 +417,7 @@ export const RackGrid: React.FC<RackGridProps> = ({
                             onClick={() => setInspectedSlotId(slotId)}
                             title={`Empty slot ${slotId}`}
                             aria-label={`Empty slot Row ${row} Column ${col}`}
-                            className={`h-9 w-full rounded-md border border-transparent bg-[#EFECE5] hover:bg-[#EAE6DC] hover:border-[#D1CCC0] transition-all cursor-pointer ${
+                            className={`h-11 sm:h-10 w-full rounded-md border border-transparent bg-[#EFECE5] hover:bg-[#EAE6DC] hover:border-[#D1CCC0] transition-all cursor-pointer ${
                               isSelected ? 'ring-2 ring-[#1A1917] ring-offset-1 z-10' : ''
                             } ${hasActiveFilter ? 'opacity-25' : ''}`}
                           />

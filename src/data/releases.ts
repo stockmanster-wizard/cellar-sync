@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.4-quota-safe-sync';
-export const APP_VERSION_SHORT = 'v1.4.4';
+export const APP_VERSION = 'v1.4.5-minimap-fullwidth';
+export const APP_VERSION_SHORT = 'v1.4.5';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.5',
+    fullVersion: 'v1.4.5-minimap-fullwidth',
+    title: 'Full-Width Mobile Minimap',
+    summary: 'Minimap racks now fill the full screen width on phones with taller, easier-to-read tiles.',
+    highlights: [
+      'Fixed Minimap rack grids to stretch to 100% width on phone screens while preserving horizontal scroll for wide units.',
+      'Increased mobile Minimap tile height, wine style dots, and Peak star readability.',
+    ],
+  },
   {
     version: 'v1.4.4',
     fullVersion: 'v1.4.4-quota-safe-sync',
