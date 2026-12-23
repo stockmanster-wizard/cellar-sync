@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.3-cloud-truth-sync';
-export const APP_VERSION_SHORT = 'v1.4.3';
+export const APP_VERSION = 'v1.4.4-quota-safe-sync';
+export const APP_VERSION_SHORT = 'v1.4.4';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.4',
+    fullVersion: 'v1.4.4-quota-safe-sync',
+    title: 'Smarter, Lighter Cloud Sync',
+    summary: 'Uses a single live cloud listener to dramatically cut background reads, with honest status notices if cloud sync is ever offline or paused.',
+    highlights: [
+      'Switched to a single live listener so CellarSync only reads changes instead of re-downloading your full cellar on every tab switch.',
+      'Added a clear sync status banner if the cloud database is ever offline or paused.',
+    ],
+  },
   {
     version: 'v1.4.3',
     fullVersion: 'v1.4.3-cloud-truth-sync',

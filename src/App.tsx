@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { useCellarStore } from './services/cellarStore';
+import { useCellarStore, CellarStore, SYNC_STATUS_EVENT, SyncStatus } from './services/cellarStore';
 import { Bottle, SlotId, WineStyle, WINE_STYLES, SOMMELIER_WINE_STYLE_ORDER, formatSlotLabel, normalizeWineStyle, isSlotInUnit, getUnitSlotPrefix, parseSlotCoordinates, getBottleMaturity, getMatchingCellarStock, DrinkingWindowMaturityStatus } from './types/cellar';
 import { Header } from './components/Header';
 import { RackGrid } from './components/RackGrid';
@@ -313,6 +313,24 @@ export default function App() {
       setToastState((prev) => (prev?.message === msg ? null : prev));
     }, duration);
   };
+
+  // Cloud sync status state (quota-exceeded / offline banner)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => CellarStore.getSyncStatus());
+  const [syncBannerDismissed, setSyncBannerDismissed] = useState(false);
+  const lastSyncStateRef = useRef<SyncStatus['state']>(syncStatus.state);
+
+  useEffect(() => {
+    const handleSyncStatus = (e: Event) => {
+      const next = (e as CustomEvent<SyncStatus>).detail || CellarStore.getSyncStatus();
+      if (next.state === 'synced' || next.state !== lastSyncStateRef.current) {
+        setSyncBannerDismissed(false);
+      }
+      lastSyncStateRef.current = next.state;
+      setSyncStatus(next);
+    };
+    window.addEventListener(SYNC_STATUS_EVENT, handleSyncStatus);
+    return () => window.removeEventListener(SYNC_STATUS_EVENT, handleSyncStatus);
+  }, []);
 
   useEffect(() => {
     const handleSyncError = () => {
@@ -867,6 +885,28 @@ export default function App() {
       {/* Main Responsive Canvas */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 sm:px-6 pt-1.5 pb-4 sm:py-5 space-y-2.5 sm:space-y-6">
         
+        {/* Honest Cloud Sync Status Banner (Quota Exceeded / Offline) */}
+        {(syncStatus.state === 'quota-exceeded' || syncStatus.state === 'offline') &&
+          !syncBannerDismissed &&
+          syncStatus.message && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-[#F8F3E8] border border-[#E6D6B5] text-[#5C4418] rounded-xl px-3.5 py-2 text-xs sm:text-sm flex items-center justify-between gap-2.5 shadow-2xs"
+            >
+              <p className="leading-snug min-w-0">{syncStatus.message}</p>
+              <button
+                type="button"
+                onClick={() => setSyncBannerDismissed(true)}
+                aria-label="Dismiss sync status banner"
+                title="Dismiss"
+                className="min-h-8 min-w-8 flex items-center justify-center text-[#5C4418]/75 hover:text-[#5C4418] hover:bg-[#E6D6B5]/40 rounded-lg transition-colors cursor-pointer shrink-0"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
         {/* Quiet Dismissible What's New Catch-Up Strip */}
         {hasUnreadUpdates && !isWhatsNewOpen && (
           <div className="bg-[#FDFCFA] border border-[#E4E1D8] rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5 shadow-2xs">
