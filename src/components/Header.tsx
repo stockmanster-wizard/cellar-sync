@@ -430,7 +430,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onOpenWhatsNew?.();
                       }}
                       className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-[11px] text-[#57534E] hover:text-[#1A1917] hover:bg-[#F5F4F0] transition-colors cursor-pointer"
-                      title={`Live Build Version: Full-Width Mobile Minimap (${APP_VERSION})`}
+                      title={`Live Build Version: Cleaner "Pair This" Recommendations (${APP_VERSION})`}
                     >
                       <span className="inline-flex items-center gap-1.5 font-medium text-[#1A1917]">
                         <span>What&apos;s new</span>

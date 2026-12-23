@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const APP_VERSION = 'v1.4.5-minimap-fullwidth';
-export const APP_VERSION_SHORT = 'v1.4.5';
+export const APP_VERSION = 'v1.4.6-focus-bottle-pairing';
+export const APP_VERSION_SHORT = 'v1.4.6';
 export const LAST_SEEN_VERSION_KEY = 'cellarsync_last_seen_version';
 
 export interface ReleaseNote {
@@ -18,6 +18,15 @@ export interface ReleaseNote {
 }
 
 export const RELEASES: ReleaseNote[] = [
+  {
+    version: 'v1.4.6',
+    fullVersion: 'v1.4.6-focus-bottle-pairing',
+    title: 'Cleaner "Pair This" Recommendations',
+    summary: 'The Pair This button now shows food pairing advice without re-listing the bottle you already have open.',
+    highlights: [
+      'Removed the focus bottle from the AI recommendations so Pair This only shows pairing advice and truly complementary cellar picks.',
+    ],
+  },
   {
     version: 'v1.4.5',
     fullVersion: 'v1.4.5-minimap-fullwidth',
